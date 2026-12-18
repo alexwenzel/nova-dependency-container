@@ -479,7 +479,7 @@ Pull requests are welcome and go against the `develop` branch; `master` holds th
 - PHP tests: PHPUnit with Orchestra Testbench. They need Laravel Nova, which requires a license; see [AGENTS.md](https://github.com/alexwenzel/nova-dependency-container/blob/develop/AGENTS.md) for the exact commands.
 - After changes below `resources/`, rebuild and commit `dist/` (see [AGENTS.md](https://github.com/alexwenzel/nova-dependency-container/blob/develop/AGENTS.md)).
 
-Release notes are published on the [releases page](https://github.com/alexwenzel/nova-dependency-container/releases).
+Changes are listed in [CHANGELOG.md](CHANGELOG.md); release notes are published on the [releases page](https://github.com/alexwenzel/nova-dependency-container/releases).
 
 ## License
 

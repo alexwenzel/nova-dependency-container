@@ -18,7 +18,7 @@ A Laravel Nova field container that shows or hides groups of fields depending on
 | `develop` | Integration branch. Feature and fix PRs target `develop`. |
 | `feat/…`, `fix/…`, `chore/…` | Work branches, created from `develop`. |
 
-Release = PR `develop` → `master` merged with a **merge commit, never squash**, otherwise the branches diverge again. Tags and GitHub releases are created by the maintainer only.
+Release = PR `develop` → `master` merged with a **merge commit, never squash**, otherwise the branches diverge again. Tags and GitHub releases are created by the maintainer only, through the `Release` workflow (see [Releases](#releases)).
 
 ## Development
 
@@ -54,6 +54,19 @@ In the harness, `scripts/plugin-test.sh <plugin-dir> --php <8.0-8.4> --laravel <
 - Fix bugs test first: write a test that fails without the fix (browser test in the harness, or PHPUnit here once it exists).
 - Compatibility changes (new Laravel/PHP/Nova versions) are released only after the test matrix is green.
 - No credentials, no Nova source code in the repo (Nova's license forbids distributing it).
+
+## Releases
+
+Versions follow [SemVer](https://semver.org) and are tagged `X.Y.Z` without a `v` (older tags up to `1.13` have two digits: `1.0` to `1.13`). The compatibility risk decides the step: bug fix without any BC risk = patch, new backwards-compatible feature or newly supported Laravel/PHP/Nova version = minor, anything listed under Rules as breaking (changed signatures, removed methods, raised minimum versions, new return types on overridable methods) = major.
+
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Steps:
+
+1. **Every PR** adds its user-facing change under `## [Unreleased]` (`Added`, `Changed`, `Deprecated`, `Removed`, `Fixed`, `Security`). The CI job `CHANGELOG.md updated` fails otherwise. Changes without effect for users (CI only, agent rules) get the label `no-changelog` instead.
+2. **Release-prep PR into `develop`** (`chore/release-X.Y.Z`): rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, add a new empty `## [Unreleased]` above it, update the compare links at the bottom (`[Unreleased]: …/compare/X.Y.Z...HEAD`, `[X.Y.Z]: …/compare/<previous>...X.Y.Z`).
+3. **Release PR `develop` → `master`**, merged by the maintainer as a merge commit.
+4. **The maintainer starts the workflow `Release`** on `master` (Actions → Release → Run workflow) with the version, first with `dry_run` (default), then without. It checks the version (X.Y.Z, higher than every tag, tag not taken), the changelog section (dated, not empty; `Unreleased` empty) and that the workflows `CI` and `PHPUnit` succeeded for the commit, then creates the GitHub release and tag with the changelog section as notes. Packagist picks up the tag through its GitHub hook.
+
+`.github/scripts/changelog-section.sh <version> [file]` prints one section (self-test: `bash .github/scripts/changelog-section.test.sh`). The release files contain nothing repository-specific and are meant to be identical in all of the maintainer's Nova plugins.
 
 ## Project work (GitHub Projects)
 

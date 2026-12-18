@@ -1,0 +1,138 @@
+# Changelog
+
+All notable changes to this package are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
+
+## [Unreleased]
+
+### Added
+
+- PHPUnit test suite (Orchestra Testbench) and CI: `composer validate` and `php -l` on PHP 8.0 to 8.4, PHPUnit matrix for Laravel 8 to 11 with Nova 4.
+- Shared table of dependency cases that checks the form logic (Vitest), the server-side validation and the detail view against the same expectations, including values as a real Nova form submits them.
+- This changelog and a release workflow; every pull request records its change here.
+
+### Changed
+
+- The form's visibility logic moved from `FormField.vue` into `resources/js/dependencies.js` (no behaviour change), covered by Vitest tests in CI.
+- Rewritten readme with compatibility table, recipes and known limitations.
+- Composer archives no longer contain development files (tests, CI, docs, agent rules).
+- The frontend build is reproducible: `dist/` is rebuilt against a fixed Nova version, so later rebuilds are byte-identical. The compiled code changed, the behaviour did not.
+- Allows Laravel 13 (`laravel/framework` `^13.0`, contributed in #64). Laravel 12 and 13 need Nova 5, which the CI does not cover yet; reported working with Laravel 13 / Nova 5 / PHP 8.5.
+
+### Fixed
+
+- Compatibility with Nova 5: `DependencyContainer::resolve()`, `resolveForDisplay()`, `getRules()`, `getCreationRules()`, `getUpdateRules()`, `HasDependencies::availableFields()` and `ActionController::store()` declare the return types of their Nova parents (contributed in #59). Classes that override these methods must declare the same return types.
+
+## [1.13] - 2025-03-25
+
+### Changed
+
+- `composer.json` allows Laravel 12 and Nova 5.
+
+## [1.12] - 2024-06-02
+
+### Fixed
+
+- `dependsOn()` with a backed enum as value is now satisfied during validation.
+- Validation rules of fields inside a container are read through the fields' rule methods, so creation and update rules apply correctly.
+
+## [1.11] - 2024-05-11
+
+### Changed
+
+- `composer.json` allows Laravel 11.
+
+## [1.10] - 2023-03-12
+
+### Fixed
+
+- Validation rules of fields inside a container with `dependsOnIn()` / `dependsOnNotIn()` were ignored (#29).
+
+## [1.9] - 2023-03-11
+
+### Fixed
+
+- Visibility in the form for `dependsOnIn()`, `dependsOnNotIn()` and `dependsOnNullOrZero()`.
+- JavaScript error "Cannot read properties of null (reading 'attribute')" (#26).
+
+## [1.8] - 2023-02-20
+
+### Changed
+
+- `composer.json` allows Laravel 10.
+- Readme improved.
+
+### Fixed
+
+- Nova's `validateFields()` of actions without `ActionHasDependencies` was not called, because the package replaced every action request.
+
+## [1.7] - 2022-11-09
+
+### Changed
+
+- `composer.json` allows Laravel 8.
+
+### Fixed
+
+- The field script was registered twice.
+
+## [1.6] - 2022-07-14
+
+### Fixed
+
+- Poor form performance caused by an unnecessary recursive loop.
+
+## [1.5] - 2022-07-13
+
+### Added
+
+- Support for `Aqjw\MedialibraryField\Fields\Medialibrary` fields inside a container.
+
+## [1.4] - 2022-07-07
+
+### Added
+
+- Support for `ebess/advanced-nova-media-library` fields inside a container.
+
+## [1.3] - 2022-07-04
+
+### Fixed
+
+- Validation of fields inside nested containers.
+
+## [1.2] - 2022-06-20
+
+### Added
+
+- `dependsOnIn()` and `dependsOnNotIn()`.
+
+## [1.1] - 2022-06-14
+
+### Fixed
+
+- Actions with dependency containers failed because `ActionRequest::validateFields()` was called without the `NovaRequest` argument.
+
+## [1.0] - 2022-05-08
+
+### Added
+
+- Initial release: working copy of [epartment/nova-dependency-container](https://github.com/epartment/nova-dependency-container) for Nova 4 and PHP 8.
+
+[Unreleased]: https://github.com/alexwenzel/nova-dependency-container/compare/1.13...HEAD
+[1.13]: https://github.com/alexwenzel/nova-dependency-container/compare/1.12...1.13
+[1.12]: https://github.com/alexwenzel/nova-dependency-container/compare/1.11...1.12
+[1.11]: https://github.com/alexwenzel/nova-dependency-container/compare/1.10...1.11
+[1.10]: https://github.com/alexwenzel/nova-dependency-container/compare/1.9...1.10
+[1.9]: https://github.com/alexwenzel/nova-dependency-container/compare/1.8...1.9
+[1.8]: https://github.com/alexwenzel/nova-dependency-container/compare/1.7...1.8
+[1.7]: https://github.com/alexwenzel/nova-dependency-container/compare/1.6...1.7
+[1.6]: https://github.com/alexwenzel/nova-dependency-container/compare/1.5...1.6
+[1.5]: https://github.com/alexwenzel/nova-dependency-container/compare/1.4...1.5
+[1.4]: https://github.com/alexwenzel/nova-dependency-container/compare/1.3...1.4
+[1.3]: https://github.com/alexwenzel/nova-dependency-container/compare/1.2...1.3
+[1.2]: https://github.com/alexwenzel/nova-dependency-container/compare/1.1...1.2
+[1.1]: https://github.com/alexwenzel/nova-dependency-container/compare/1.0...1.1
+[1.0]: https://github.com/alexwenzel/nova-dependency-container/releases/tag/1.0
