@@ -1,19 +1,55 @@
-# nova 4 dependency container
+# Nova Dependency Container
 
-A Laravel Nova 4 form container for grouping fields that depend on other field values.
-Dependencies can be set on any field type or value.
+Show, hide and validate groups of Laravel Nova fields depending on the value of other fields.
+
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/alexwenzel/nova-dependency-container.svg)](https://packagist.org/packages/alexwenzel/nova-dependency-container)
+[![Total Downloads](https://img.shields.io/packagist/dt/alexwenzel/nova-dependency-container.svg)](https://packagist.org/packages/alexwenzel/nova-dependency-container)
+[![License](https://img.shields.io/packagist/l/alexwenzel/nova-dependency-container.svg)](LICENSE.md)
+[![CI](https://github.com/alexwenzel/nova-dependency-container/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/alexwenzel/nova-dependency-container/actions/workflows/ci.yml)
+
+![Demo](https://raw.githubusercontent.com/alexwenzel/nova-dependency-container/master/docs/demo.gif)
+
+## What it does
+
+Real forms branch: a "Company" customer needs a VAT number, a "Private" customer does not; a discount needs an amount only when it is switched on. Nova shows every field all the time. This package adds a `DependencyContainer` field that groups fields and shows them only while a condition on another field is met, for example `->dependsOn('customer_type', 'company')`.
+
+**How it works:** the container decides in the browser whether it is visible and updates as soon as the other field changes. On save, the server applies the validation rules of the fields inside a container only if its dependencies are met, so a hidden required field does not block the form, and values of hidden fields are not submitted.
 
 Features:
 
 - working form validation inside unlimited nested containers
 - support of ebess/advanced-nova-media-library
+- works in resource forms and in action modals
+- relation fields as source: `BelongsTo`, `MorphTo` and pivot fields of `BelongsToMany`
 
-This plugin is based on [epartment/nova-dependency-container](https://github.com/epartment/nova-dependency-container)
-and only supports **Nova 4.x** and **PHP 8.x**.
+This plugin is based on [epartment/nova-dependency-container](https://github.com/epartment/nova-dependency-container). For the supported versions see [Compatibility](#compatibility).
 
-## Demo
+## Contents
 
-![Demo](https://raw.githubusercontent.com/alexwenzel/nova-dependency-container/master/docs/demo.gif)
+- [Compatibility](#compatibility)
+- [Installation](#installation)
+- [Quickstart](#quickstart)
+- [Available dependencies](#available-dependencies)
+- [Validation](#validation)
+- [Actions](#actions)
+- [Recipes](#recipes)
+- [BelongsTo dependency](#belongsto-dependency)
+- [BelongsToMany dependency](#belongstomany-dependency)
+- [MorphTo dependency](#morphto-dependency)
+- [Workaround for index or details page](#workaround-for-index-or-details-page)
+- [Known limitations](#known-limitations)
+- [Contributing](#contributing)
+- [License](#license)
+
+## Compatibility
+
+| | Tested in CI | Declared in `composer.json` |
+| --- | --- | --- |
+| PHP | 8.0, 8.1, 8.2, 8.3, 8.4 | ^8.0 |
+| Laravel | 8, 9, 10, 11 | 8 to 12 |
+| Laravel Nova | 4 (4.35.3) | ^4.0 \| ^5.0 |
+
+Every push is tested against PHP 8.0 to 8.4 with Laravel 8 to 11 and Nova 4, plus browser tests in a real Nova 4 app. Laravel 12 and Nova 5 are allowed by `composer.json` but are **not covered by the test suite**.
 
 ## Installation
 
@@ -23,7 +59,9 @@ The package can be installed through Composer.
 composer require alexwenzel/nova-dependency-container
 ```
 
-## Usage
+The field registers its JavaScript with Nova automatically through its service provider. There is nothing to publish or build.
+
+## Quickstart
 
 1. Add the `Alexwenzel\DependencyContainer\HasDependencies` trait to your Nova Resource.
 2. Add the `Alexwenzel\DependencyContainer\DependencyContainer` to your Nova Resource `fields()` method.
@@ -31,11 +69,17 @@ composer require alexwenzel/nova-dependency-container
    dependencies on.
 
 ```php
+use Alexwenzel\DependencyContainer\DependencyContainer;
+use Alexwenzel\DependencyContainer\HasDependencies;
+use Laravel\Nova\Fields\Select;
+use Laravel\Nova\Fields\Text;
+use Laravel\Nova\Http\Requests\NovaRequest;
+
 class Page extends Resource
 {
     use HasDependencies;
 
-    public function fields(Request $request)
+    public function fields(NovaRequest $request)
     {
         return [
             Select::make('Name format', 'name_format')->options([
@@ -52,6 +96,8 @@ class Page extends Resource
 }
 ```
 
+"First Name" appears as soon as "First Name" is selected as name format, and disappears again for any other choice.
+
 ## Available dependencies
 
 The package supports these kinds of dependencies:
@@ -64,6 +110,20 @@ The package supports these kinds of dependencies:
 6. `->dependsOnIn('field', [array])`
 7. `->dependsOnNotIn('field', [array])`
 
+| Method | The container is visible while the field … |
+| --- | --- |
+| `dependsOn('field', $value)` | equals `$value` |
+| `dependsOnNot('field', $value)` | is anything but `$value` (an empty field counts as "not `$value`") |
+| `dependsOnEmpty('field')` | is empty |
+| `dependsOnNotEmpty('field')` | has a value |
+| `dependsOnNullOrZero('field')` | is empty, `null`, `0` or `'0'` |
+| `dependsOnIn('field', [...])` | equals one of the listed values |
+| `dependsOnNotIn('field', [...])` | equals none of the listed values (an empty field counts as "not listed") |
+
+`'field'` is the attribute of the field to watch. For relation fields use dot notation, `'relation.property'`, see [BelongsTo dependency](#belongsto-dependency).
+
+Values are compared the way the field holds them in the browser: a `Text` field holds strings, a `Select` with integer keys or a `Number` field holds numbers. Use the same type in `dependsOnIn` and `dependsOnNotIn`, for example `[1, 2]` for integer keys and `['a', 'b']` for strings.
+
 These dependencies can be combined by chaining the methods on the `DependencyContainer` field:
 
 ```php
@@ -75,6 +135,8 @@ DependencyContainer::make([
 ->dependsOn('field3', 'value3')
 ```
 
+How chained dependencies combine is currently not the same in the form and on the server, see [Known limitations](#known-limitations).
+
 The fields used as dependencies can be of any Laravel Nova field type. Currently only two relation field types are
 supported, `BelongsTo` and `MorphTo`.
 
@@ -82,10 +144,162 @@ Here is an example using a checkbox:
 
 ![Demo](https://raw.githubusercontent.com/alexwenzel/nova-dependency-container/master/docs/demo-2.gif)
 
+## Validation
+
+Put validation rules on the fields inside the container as usual. They apply only while the container's dependencies are met:
+
+```php
+Select::make('Delivery', 'delivery')->options([
+    'pickup' => 'Pickup',
+    'shipping' => 'Shipping',
+]),
+
+DependencyContainer::make([
+    Text::make('Street', 'street')->rules('required'),
+    Text::make('City', 'city')->rules('required', 'max:100'),
+])->dependsOn('delivery', 'shipping'),
+```
+
+With "Pickup" the form saves without a street; with "Shipping" both fields are required. This also works for [nested containers](#nested-containers).
+
+## Actions
+
+Containers also work in the modal of a Nova action. Add the `ActionHasDependencies` trait to the action:
+
+```php
+use Alexwenzel\DependencyContainer\ActionHasDependencies;
+use Alexwenzel\DependencyContainer\DependencyContainer;
+use Laravel\Nova\Actions\Action;
+use Laravel\Nova\Fields\Select;
+use Laravel\Nova\Fields\Text;
+use Laravel\Nova\Http\Requests\NovaRequest;
+
+class SetInsuranceStatus extends Action
+{
+    use ActionHasDependencies;
+
+    public function fields(NovaRequest $request)
+    {
+        return [
+            Select::make('Status', 'status')->options([
+                'no_insurance' => 'No insurance',
+                'in_progress' => 'In progress',
+                'rejected' => 'Rejected',
+                'done' => 'Done',
+            ]),
+
+            DependencyContainer::make([
+                Text::make('Note', 'note')->rules('required'),
+            ])->dependsOnNotIn('status', ['no_insurance', 'in_progress', 'rejected']),
+        ];
+    }
+}
+```
+
+The note is required only for "Done". While the container is hidden, `$fields->note` is empty in `handle()`.
+
+## Recipes
+
+### Show fields when a checkbox is ticked
+
+```php
+Boolean::make('Discount', 'has_discount'),
+
+DependencyContainer::make([
+    Number::make('Discount in percent', 'discount_percent')->rules('required'),
+])->dependsOn('has_discount', true),
+```
+
+### Show fields for several values
+
+```php
+Select::make('Status', 'status')->options([
+    'draft' => 'Draft',
+    'shipped' => 'Shipped',
+    'delivered' => 'Delivered',
+]),
+
+DependencyContainer::make([
+    Text::make('Tracking number', 'tracking_number'),
+])->dependsOnIn('status', ['shipped', 'delivered']),
+```
+
+### Hide fields for some values
+
+```php
+DependencyContainer::make([
+    Textarea::make('Internal note', 'internal_note'),
+])->dependsOnNot('visibility', 'public'),
+
+DependencyContainer::make([
+    Text::make('Reason', 'reason'),
+])->dependsOnNotIn('status', ['draft', 'archived']),
+```
+
+### Show fields while another field is empty or filled
+
+```php
+Text::make('Coupon code', 'coupon_code'),
+
+DependencyContainer::make([
+    Text::make('Why no coupon?', 'no_coupon_reason'),
+])->dependsOnEmpty('coupon_code'),
+
+DependencyContainer::make([
+    Date::make('Coupon valid until', 'coupon_valid_until'),
+])->dependsOnNotEmpty('coupon_code'),
+```
+
+### Show fields for zero or nothing
+
+```php
+Number::make('Price', 'price'),
+
+DependencyContainer::make([
+    Text::make('Why is it free?', 'free_reason'),
+])->dependsOnNullOrZero('price'),
+```
+
+### Nested containers
+
+A container can hold another container. The inner one is visible only while the outer one is visible and its own condition is met:
+
+```php
+Select::make('Level 1 selection', 'level_1')->options([0 => 'none', 1 => 'show level 2']),
+
+DependencyContainer::make([
+    Text::make('Level 2 text', 'level_2_text'),
+
+    Select::make('Level 2 selection', 'level_2')->options([0 => 'none', 2 => 'show level 3']),
+
+    DependencyContainer::make([
+        Text::make('Level 3 text', 'level_3_text')->rules('required'),
+    ])->dependsOn('level_2', 2),
+])->dependsOn('level_1', 1),
+```
+
+The `required` rule of "Level 3 text" applies only while both containers are visible.
+
+### Depend on a related resource
+
+```php
+BelongsTo::make('User'),
+
+DependencyContainer::make([
+    Text::make('Admin note', 'admin_note'),
+])->dependsOn('user.id', 1),
+```
+
+See [BelongsTo dependency](#belongsto-dependency) for the dot notation.
+
+### Show the values on index and detail pages
+
+See [Workaround for index or details page](#workaround-for-index-or-details-page).
+
 ## BelongsTo dependency
 
 If we follow the example of a *Post model belongsTo a User model*, taken from Novas
-documentation [BelongsTo](https://nova.laravel.com/docs/2.0/resources/relationships.html#belongsto), the dependency
+documentation [BelongsTo](https://nova.laravel.com/docs/v4/resources/relationships#belongsto), the dependency
 setup has the following construction.
 
 We use the singular form of the `belongsTo` resource in lower case, in this example `Post` becomes `post`. Then we
@@ -105,8 +319,8 @@ When the `Post` resource with `id` 2 is being selected, a `Boolean` field will a
 
 ## BelongsToMany dependency
 
-A [BelongsToMany](https://nova.laravel.com/docs/2.0/resources/relationships.html#belongstomany) setup is similar to that
-of a [BelongsTo](https://nova.laravel.com/docs/2.0/resources/relationships.html#belongsto).
+A [BelongsToMany](https://nova.laravel.com/docs/v4/resources/relationships#belongstomany) setup is similar to that
+of a [BelongsTo](https://nova.laravel.com/docs/v4/resources/relationships#belongsto).
 
 The `dependsOn` method should be pointing to the name of the intermediate table. If it is called `role_user`, the setup
 should be
@@ -125,8 +339,8 @@ BelongsToMany::make('Roles')
 ```
 
 If the pivot field name occurs multiple times, consider
-using [custom intermediate table models](https://laravel.com/docs/6.x/eloquent-relationships#defining-custom-intermediate-table-models)
-and define it in the appropiate model relation methods. The only reliable solution I found was using mutators to get/set
+using [custom intermediate table models](https://laravel.com/docs/eloquent-relationships#defining-custom-intermediate-table-models)
+and define it in the appropriate model relation methods. The only reliable solution I found was using mutators to get/set
 a field which was being used multiple times. Although this may seem ugly, the events which should be fired on the
 intermediate model instance, when using an Observer, would work unreliable with every new release of Nova.
 
@@ -201,7 +415,7 @@ And now for the dependency container.
 ## MorphTo dependency
 
 A similar example taken from Novas documentation
-for [MorphTo](https://nova.laravel.com/docs/2.0/resources/relationships.html#morphto) is called commentable. It uses 3
+for [MorphTo](https://nova.laravel.com/docs/v4/resources/relationships#morphto) is called commentable. It uses 3
 Models; `Comment`, `Video` and `Post`. Here `Comment` has the morphable fields `commentable_id` and `commentable_type`
 
 For a `MorphTo` dependency, the following construction is needed.
@@ -245,6 +459,23 @@ Select::make('Parent name', 'parent_id')
 
 Text::make('Parent name', 'parent_id'),
 ```
+
+## Known limitations
+
+- **Chained dependencies:** in the form a container is shown as soon as *one* of its dependencies is met, while server-side validation applies its rules only if *all* of them are met. Until both use the same rule, prefer one dependency per container, or nest containers to require several conditions (see [Nested containers](#nested-containers)).
+- **Empty values:** a field that has never been filled (`null`) can make a `dependsOnNotEmpty` container visible until the field is filled and cleared once ([#37](https://github.com/alexwenzel/nova-dependency-container/issues/37)). `dependsOn('field', 0)` also matches an emptied input, because an empty input loosely equals `0`.
+- **Detail page:** containers are evaluated against the stored values, and an empty stored value (`null` or `''`) can show a container whose condition is not met. Use the [workaround](#workaround-for-index-or-details-page) above if you need exact control.
+- **Third-party containers:** there are open reports for [whitecube/nova-flexible-content](https://github.com/alexwenzel/nova-dependency-container/issues/36) ([#25](https://github.com/alexwenzel/nova-dependency-container/issues/25), [#37](https://github.com/alexwenzel/nova-dependency-container/issues/37)) and for Nova's repeater fields ([#50](https://github.com/alexwenzel/nova-dependency-container/issues/50)).
+
+## Contributing
+
+Pull requests are welcome and go against the `develop` branch; `master` holds the released code. Please add a test for every bug fix.
+
+- JavaScript logic: `npm ci && npm test` (Vitest, needs no Nova).
+- PHP tests: PHPUnit with Orchestra Testbench. They need Laravel Nova, which requires a license; see [AGENTS.md](https://github.com/alexwenzel/nova-dependency-container/blob/develop/AGENTS.md) for the exact commands.
+- After changes below `resources/`, rebuild and commit `dist/` (see [AGENTS.md](https://github.com/alexwenzel/nova-dependency-container/blob/develop/AGENTS.md)).
+
+Release notes are published on the [releases page](https://github.com/alexwenzel/nova-dependency-container/releases).
 
 ## License
 
