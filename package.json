@@ -8,13 +8,16 @@
         "hot": "mix watch --hot",
         "prod": "npm run production",
         "production": "mix --production",
-        "nova:install": "npm --prefix='../../vendor/laravel/nova' ci"
+        "nova:install": "npm --prefix='../../vendor/laravel/nova' ci",
+        "test": "vitest run"
     },
     "devDependencies": {
         "@vue/compiler-sfc": "^3.2.22",
         "laravel-mix": "^6.0.41",
         "lodash": "^4.17.21",
         "postcss": "^8.3.11",
+        "vite": "^5.4.21",
+        "vitest": "^3.2.7",
         "vue-loader": "^16.8.3"
     }
 }

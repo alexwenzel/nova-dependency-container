@@ -18,6 +18,7 @@
 
 import {FormField, HandlesValidationErrors} from 'laravel-nova'
 import {walk} from "../utils";
+import {isSatisfied} from "../dependencies";
 
 export default {
     mixins: [FormField, HandlesValidationErrors],
@@ -110,53 +111,7 @@ export default {
 
         // @todo: align this method with the responsibility of updating the dependency, not verifying the dependency "values"
         updateDependencyStatus() {
-            for (let dependency of this.field.dependencies) {
-
-                // #93 compatability with flexible-content, which adds a generated attribute for each field
-                let dependencyValue = this.dependencyValues[(this.field.attribute + dependency.field)];
-                if (dependency.hasOwnProperty('empty') && !dependencyValue) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-
-                if (dependency.hasOwnProperty('notEmpty') && dependencyValue) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-
-                if (dependency.hasOwnProperty('nullOrZero') && 1 < [undefined, null, 0, '0', ''].indexOf(dependencyValue)) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-
-                if (dependency.hasOwnProperty('not') && dependencyValue != dependency.not) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-
-                if (dependency.hasOwnProperty('in') && dependency.in.includes(dependencyValue)) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-
-                if (dependency.hasOwnProperty('notin') && !dependency.notin.includes(dependencyValue)) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-
-                // perform this check only, if dependency has not other conditions applied
-                // like: empty,notEmpty,nullOrZero,not,in,notin
-                if (dependency.hasOwnProperty('value')
-                    && dependencyValue == dependency.value
-                    && !dependency.hasOwnProperty('in')
-                    && !dependency.hasOwnProperty('notin')
-                ) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-            }
-
-            this.dependenciesSatisfied = false;
+            this.dependenciesSatisfied = isSatisfied(this.field.dependencies, this.dependencyValues, this.field.attribute);
         },
 
         fill(formData) {
