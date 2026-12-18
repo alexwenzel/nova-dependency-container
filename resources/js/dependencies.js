@@ -3,7 +3,8 @@
  *
  * Extracted 1:1 from FormField.vue (`updateDependencyStatus`) so it can be tested without Nova.
  * It keeps the current behaviour on purpose, including its quirks: the container is shown as soon as
- * ANY dependency is met (OR), values are compared loosely (`==`), and `nullOrZero` checks
+ * ANY dependency is met (OR), values are compared loosely (`==`, while `in`/`notin` use the strict
+ * `Array.includes`), and `nullOrZero` checks
  * `1 < indexOf(...)`. The server side (`DependencyContainer::areDependenciesSatisfied`) differs in
  * places; tests/fixtures/dependency-cases.json lists the differences. Do not change the behaviour here
  * without a test that documents the change.
