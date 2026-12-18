@@ -4,10 +4,12 @@ namespace Alexwenzel\DependencyContainer\Tests;
 
 use Alexwenzel\DependencyContainer\DependencyContainer;
 use Alexwenzel\DependencyContainer\Tests\Fixtures\Post;
+use Illuminate\Foundation\Http\Middleware\ConvertEmptyStringsToNull;
+use Illuminate\Foundation\Http\Middleware\TrimStrings;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 /**
- * Validation and detail layers of tests/fixtures/dependency-cases.json.
+ * Validation, validation_http and detail layers of tests/fixtures/dependency-cases.json.
  *
  * The table CHARACTERISES the current behaviour. Cases with a "deviation" pin results that differ
  * between form, validation and detail (known bugs, see the fixture's description); they are expected
@@ -49,6 +51,17 @@ class DependencyCasesTest extends TestCase
     /**
      * @dataProvider cases
      */
+    public function test_validation_http_layer(array $case)
+    {
+        // the same values as a Nova form submits them: strings, after TrimStrings and ConvertEmptyStringsToNull
+        $request = $this->browserRequest($case['values']);
+
+        $this->assertSame($case['expected']['validation_http'], $this->container($case)->areDependenciesSatisfied($request));
+    }
+
+    /**
+     * @dataProvider cases
+     */
     public function test_detail_layer(array $case)
     {
         $post = new Post();
@@ -64,6 +77,43 @@ class DependencyCasesTest extends TestCase
         }
 
         $this->assertSame($case['expected']['detail'], $shown);
+    }
+
+    /**
+     * The request as a Nova form submits the case values: every value as a FormData string, then the
+     * input middleware of a default Laravel app (TrimStrings, ConvertEmptyStringsToNull). See the
+     * fixture's description for the conversion rule.
+     */
+    private function browserRequest(array $values)
+    {
+        $input = [];
+        foreach ($values as $attribute => $value) {
+            $input[$attribute] = static::asFormData($value);
+        }
+
+        $request = NovaRequest::create('/', 'POST', $input);
+        foreach ([new TrimStrings(), new ConvertEmptyStringsToNull()] as $middleware) {
+            $middleware->handle($request, function () {
+                //
+            });
+        }
+
+        return $request;
+    }
+
+    /**
+     * A typed case value as Nova's form fields append it to FormData.
+     */
+    private static function asFormData($value)
+    {
+        if ($value === null) {
+            return ''; // an empty Text/Number/Select field sends "" (its default value, Select: value ?? '')
+        }
+        if (is_bool($value)) {
+            return $value ? '1' : '0'; // Boolean field: +checked
+        }
+
+        return (string) $value; // FormField: String(value), FormData stringifies numbers
     }
 
     private function container(array $case)
