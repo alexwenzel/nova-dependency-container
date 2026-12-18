@@ -1,0 +1,62 @@
+# Checks that need no secrets, so they also run for pull requests from forks.
+# The PHPUnit matrix needs the Nova license and lives in phpunit.yml.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [develop, master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  composer:
+    name: composer validate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+          tools: composer:v2
+      # composer.lock is not committed (library), so the lock file is not checked.
+      - run: composer validate --strict --no-check-lock
+
+  php-lint:
+    name: php -l (PHP ${{ matrix.php }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Every PHP version composer.json allows; catches syntax that breaks on 8.0.
+        php: ['8.0', '8.1', '8.2', '8.3', '8.4']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: none
+      - name: Lint src/ and tests/
+        run: |
+          php -v | head -1
+          find src tests -type f -name '*.php' -print0 2>/dev/null | xargs -0 -r -n1 php -l
+
+  vitest:
+    name: Vitest (Node 18)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '18'
+          cache: npm
+      # Only the test dependencies are needed; Nova's own JS (needed for the dist/ build) is not.
+      - run: npm ci --no-audit --no-fund
+      - run: npm test
