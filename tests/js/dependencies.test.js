@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {isSatisfied} from '../../resources/js/dependencies'
+import {isSatisfied, isSatisfiedOnDetail} from '../../resources/js/dependencies'
 import table from '../fixtures/dependency-cases.json'
 
 // The form layer of the shared operator table. The table describes the target behaviour, the same
@@ -83,5 +83,17 @@ describe('isSatisfied()', () => {
         expect(isSatisfied([{field: 'x', property: 'x', value: null}], {x: ''}, '')).toBe(true)
         expect(isSatisfied([{field: 'x', property: 'x', value: null}], {x: 0}, '')).toBe(false)
         expect(isSatisfied([{field: 'x', property: 'x', value: null, not: null}], {x: null}, '')).toBe(false)
+    })
+})
+
+describe('isSatisfiedOnDetail()', () => {
+    it('shows the container only when every dependency is satisfied (AND, #36)', () => {
+        expect(isSatisfiedOnDetail([{satisfied: true}, {satisfied: true}])).toBe(true)
+        expect(isSatisfiedOnDetail([{satisfied: true}, {satisfied: false}])).toBe(false)
+        expect(isSatisfiedOnDetail([{satisfied: false}, {satisfied: true}])).toBe(false)
+    })
+
+    it('is false without dependencies, as in the form', () => {
+        expect(isSatisfiedOnDetail([])).toBe(false)
     })
 })

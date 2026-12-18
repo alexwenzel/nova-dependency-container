@@ -13,6 +13,8 @@
 </template>
 
 <script>
+import {isSatisfiedOnDetail} from "../dependencies";
+
 export default {
     props: ['resource', 'resourceName', 'resourceId', 'field'],
 
@@ -28,12 +30,8 @@ export default {
 
     methods: {
 
-        // shown only when every dependency is satisfied (AND, like the form and the validation)
         updateDependencyStatus() {
-            const dependencies = this.field.dependencies;
-
-            this.dependenciesSatisfied = dependencies.length > 0
-                && dependencies.every(dependency => dependency.satisfied);
+            this.dependenciesSatisfied = isSatisfiedOnDetail(this.field.dependencies);
         },
 
     }

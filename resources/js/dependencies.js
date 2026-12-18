@@ -26,6 +26,18 @@ export function isSatisfied(dependencies, values, attributePrefix) {
 }
 
 /**
+ * Decides whether a dependency container is shown on the detail page (DetailField.vue). The server has
+ * already marked each dependency as `satisfied` (DependencyContainer::resolveForDisplay()); like the form,
+ * the container is shown only when every dependency is satisfied.
+ *
+ * @param {Array<Object>} dependencies the container's `dependencies` meta, each with `satisfied`
+ * @returns {boolean}
+ */
+export function isSatisfiedOnDetail(dependencies) {
+    return dependencies.length > 0 && dependencies.every(dependency => dependency.satisfied === true);
+}
+
+/**
  * Whether a single dependency is met by the given value of its field.
  *
  * @param {Object} dependency one entry of the `dependencies` meta
