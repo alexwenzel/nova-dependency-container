@@ -1,0 +1,9 @@
+# Keep Composer dist archives lean: agent, CI and demo files are not needed by users.
+# dist/ (compiled assets) must stay in the archive.
+/AGENTS.md export-ignore
+/CLAUDE.md export-ignore
+/.claude export-ignore
+/.github export-ignore
+/.gitattributes export-ignore
+/tests export-ignore
+/docs export-ignore
