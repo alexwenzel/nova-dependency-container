@@ -112,17 +112,20 @@ The package supports these kinds of dependencies:
 
 | Method | The container is visible while the field … |
 | --- | --- |
-| `dependsOn('field', $value)` | equals `$value` |
+| `dependsOn('field', $value)` | equals `$value` (an empty `$value` such as `null` matches only an empty field) |
 | `dependsOnNot('field', $value)` | is anything but `$value` (an empty field counts as "not `$value`") |
 | `dependsOnEmpty('field')` | is empty |
 | `dependsOnNotEmpty('field')` | has a value |
-| `dependsOnNullOrZero('field')` | is empty, `null`, `0` or `'0'` |
-| `dependsOnIn('field', [...])` | equals one of the listed values |
+| `dependsOnNullOrZero('field')` | is empty, `0`, `'0'` or `false` |
+| `dependsOnIn('field', [...])` | has a value that equals one of the listed values |
 | `dependsOnNotIn('field', [...])` | equals none of the listed values (an empty field counts as "not listed") |
 
 `'field'` is the attribute of the field to watch. For relation fields use dot notation, `'relation.property'`, see [BelongsTo dependency](#belongsto-dependency).
 
-Values are compared the way the field holds them in the browser: a `Text` field holds strings, a `Select` with integer keys or a `Number` field holds numbers. Use the same type in `dependsOnIn` and `dependsOnNotIn`, for example `[1, 2]` for integer keys and `['a', 'b']` for strings.
+The form, server-side validation and the detail page evaluate dependencies with the same rules:
+
+- **Empty** means not set, `null`, or a string that is empty after trimming (`''`, `'  '`). `0`, `'0'` and `false` are values, not empty.
+- **Comparison:** both sides are normalized, then compared strictly. `true` becomes `'1'`, `false` becomes `'0'`, numbers become their string, strings are trimmed, a backed enum becomes its value. So `1`, `'1'` and `true` are equal, as are `'a'` and `' a '`, while `0` does not equal an empty field. This also applies to the lists of `dependsOnIn` and `dependsOnNotIn`, so `[1, 2]` matches the string `'1'` a form submits.
 
 These dependencies can be combined by chaining the methods on the `DependencyContainer` field:
 
@@ -135,7 +138,7 @@ DependencyContainer::make([
 ->dependsOn('field3', 'value3')
 ```
 
-How chained dependencies combine is currently not the same in the form and on the server, see [Known limitations](#known-limitations).
+Chained dependencies must **all** be met: the container is shown, and its validation rules apply, only while every dependency is satisfied.
 
 The fields used as dependencies can be of any Laravel Nova field type. Currently only two relation field types are
 supported, `BelongsTo` and `MorphTo`.
@@ -462,9 +465,6 @@ Text::make('Parent name', 'parent_id'),
 
 ## Known limitations
 
-- **Chained dependencies:** in the form a container is shown as soon as *one* of its dependencies is met, while server-side validation applies its rules only if *all* of them are met. Until both use the same rule, prefer one dependency per container, or nest containers to require several conditions (see [Nested containers](#nested-containers)).
-- **Empty values:** a field that has never been filled (`null`) can make a `dependsOnNotEmpty` container visible until the field is filled and cleared once ([#37](https://github.com/alexwenzel/nova-dependency-container/issues/37)). `dependsOn('field', 0)` also matches an emptied input, because an empty input loosely equals `0`.
-- **Detail page:** containers are evaluated against the stored values, and an empty stored value (`null` or `''`) can show a container whose condition is not met. Use the [workaround](#workaround-for-index-or-details-page) above if you need exact control.
 - **Third-party containers:** there are open reports for [whitecube/nova-flexible-content](https://github.com/alexwenzel/nova-dependency-container/issues/36) ([#25](https://github.com/alexwenzel/nova-dependency-container/issues/25), [#37](https://github.com/alexwenzel/nova-dependency-container/issues/37)) and for Nova's repeater fields ([#50](https://github.com/alexwenzel/nova-dependency-container/issues/50)).
 
 ## Contributing
