@@ -1,0 +1,73 @@
+# PHPUnit against real Nova 4. Needs the repository secrets NOVA_USERNAME and NOVA_LICENSE_KEY.
+# No pull_request trigger: pull requests from forks get no secrets. Pull requests are covered by ci.yml;
+# this workflow runs on pushes to branches of this repository and on demand.
+name: PHPUnit
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phpunit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  phpunit:
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}${{ matrix.lowest && ' (lowest)' || '' }} / Nova 4.35.3
+    # Forks have no secrets: skip instead of failing.
+    if: github.repository == 'alexwenzel/nova-dependency-container'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Nova is pinned to 4.35.3, the last release the current license may download (newer 4.x: HTTP 402).
+        # Nova 4.35.3 allows Laravel ^8.83|^9|^10|^11. Testbench/PHPUnit per Laravel major as in the
+        # harness script scripts/plugin-test.sh; Testbench 6.0-6.4 break with PHPUnit 9.5, hence ^6.5.
+        include:
+          - { php: '8.0', laravel: '8', testbench: '^6.5', phpunit: '^9.5', lowest: true }
+          - { php: '8.1', laravel: '9', testbench: '^7.0', phpunit: '^9.5', lowest: false }
+          - { php: '8.2', laravel: '10', testbench: '^8.0', phpunit: '^10.1', lowest: false }
+          - { php: '8.3', laravel: '11', testbench: '^9.0', phpunit: '^11.0', lowest: false }
+          - { php: '8.4', laravel: '11', testbench: '^9.0', phpunit: '^11.0', lowest: false }
+          # Placeholder, not active: Laravel 12/13 and Nova 5 need a Nova license that may download
+          # Nova 5 (alexwenzel/nova-components#24). Then add rows like
+          #   - { php: '8.3', laravel: '12', testbench: '^10.0', phpunit: '^11.5', lowest: false }  # with Nova ^5.0
+          # and make the Nova version a matrix value.
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer:v2
+
+      - name: Install Nova, Laravel, Testbench and PHPUnit
+        env:
+          NOVA_USERNAME: ${{ secrets.NOVA_USERNAME }}
+          NOVA_LICENSE_KEY: ${{ secrets.NOVA_LICENSE_KEY }}
+          NOVA_VERSION: '4.35.3'
+          LARAVEL: ${{ matrix.laravel }}
+          TESTBENCH: ${{ matrix.testbench }}
+          PHPUNIT: ${{ matrix.phpunit }}
+          LOWEST: ${{ matrix.lowest && '--prefer-lowest' || '' }}
+        run: |
+          if [ -z "$NOVA_USERNAME" ] || [ -z "$NOVA_LICENSE_KEY" ]; then
+            echo "::error::Repository secrets NOVA_USERNAME and NOVA_LICENSE_KEY are not set"
+            exit 1
+          fi
+          echo "::add-mask::$NOVA_USERNAME"
+          echo "::add-mask::$NOVA_LICENSE_KEY"
+          # Changes composer.json on the runner only; nothing is committed.
+          composer config repositories.nova composer https://nova.laravel.com
+          composer config allow-plugins.php-http/discovery true
+          COMPOSER_AUTH="$(php -r 'echo json_encode(["http-basic" => ["nova.laravel.com" => ["username" => getenv("NOVA_USERNAME"), "password" => getenv("NOVA_LICENSE_KEY")]]]);')" \
+            composer require --dev --no-interaction --no-progress --with-all-dependencies ${LOWEST:+"$LOWEST"} \
+            "laravel/nova:$NOVA_VERSION" "laravel/framework:^$LARAVEL.0" "orchestra/testbench:$TESTBENCH" "phpunit/phpunit:$PHPUNIT"
+          composer show | grep -E '^(laravel/framework|laravel/nova|orchestra/testbench|phpunit/phpunit) '
+
+      - name: PHPUnit
+        run: vendor/bin/phpunit
