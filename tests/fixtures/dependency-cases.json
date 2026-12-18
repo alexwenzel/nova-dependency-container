@@ -132,6 +132,34 @@
       "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
+      "id": "dependsOn(\"x\", null) <- absent",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- null",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- \"\"",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- \"a\"",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":"a"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
       "id": "dependsOnNot(\"x\", \"a\") <- absent",
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
@@ -206,6 +234,34 @@
       "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":0}],
       "values": {"x":1},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- absent",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- null",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {"x":null},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- \"\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- \"a\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {"x":"a"},
       "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
