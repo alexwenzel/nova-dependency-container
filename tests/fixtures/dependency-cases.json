@@ -1,13 +1,15 @@
 {
   "description": [
     "Shared operator table of nova-dependency-container: for each case, whether the container is shown/active in each layer.",
-    "It CHARACTERISES the current behaviour (including bugs), it does not describe the intended one. A fix flips the expectation of the affected case first.",
-    "form: resources/js/dependencies.js isSatisfied() (FormField.vue), read by tests/js. validation: DependencyContainer::areDependenciesSatisfied() (rules active?). detail: DependencyContainer::resolveForDisplay() combined like DetailField.vue (shown if any dependency is satisfied). validation_http: areDependenciesSatisfied() with the request a Nova form actually submits (see below). validation, validation_http and detail are read by the PHPUnit tests.",
+    "It describes the TARGET behaviour decided in alexwenzel/nova-components#38 (fix block #36, #37, #38, #46): every layer gives the same answer for the same input. A behaviour change flips the expectation of the affected case first.",
+    "Rules: several dependencies are combined with AND. Each dependency has exactly one operator (empty, notEmpty, nullOrZero, not, in, notin, otherwise value); the value: null that every dependency carries is not a condition of its own. Empty means absent, undefined, null, a string that is empty after trim, an empty array, or the string \"[]\" (how Nova submits an empty multi-select); 0, \"0\" and false are filled. Values are normalized: true -> \"1\", false -> \"0\", number -> its string, string -> trimmed, BackedEnum -> its value. If both normalized values are numeric (decimal or exponent notation, e.g. \"10.00\", \"1e1\"; not hex), they are compared as numbers, otherwise strictly as strings. An empty value only equals an empty target.",
+    "Operators (v = value of the source field): dependsOn(f, x): v empty -> x empty, otherwise n(v) equals n(x). dependsOnNot(f, x): not dependsOn(f, x). dependsOnEmpty: v empty. dependsOnNotEmpty: v not empty. dependsOnNullOrZero: v empty or n(v) is numeric and equals 0 (\"0\", \"0.0\", \"-0\"). dependsOnIn(f, list): v not empty and n(v) equals a list value. dependsOnNotIn: not dependsOnIn.",
+    "form: resources/js/dependencies.js isSatisfied() (FormField.vue), read by tests/js. validation: DependencyContainer::areDependenciesSatisfied() (rules active?). detail: DependencyContainer::resolveForDisplay() combined like DetailField.vue (shown if every dependency is satisfied). validation_http: areDependenciesSatisfied() with the request a Nova form actually submits (see below). validation, validation_http and detail are read by the PHPUnit tests.",
     "dependencies: PHP calls on DependencyContainer::make([]). serialized: the resulting dependencies meta as the browser receives it.",
     "values: the same typed value is fed to the layers form, validation and detail (JS values map, request input without middleware, model attribute); validation_http converts it first, see below. A field missing from values is absent (undefined / key not in request / attribute not set). The end-to-end path is covered by the browser tests of the maintainer's harness.",
-    "validation_http: the case values typed as a Nova 4 form submits them (FormData, every value a string): null -> \"\" (an empty Text/Number/Select field sends \"\"), true/false -> \"1\"/\"0\" (Boolean field sends +checked), numbers -> their string (\"0\", \"1\"), strings unchanged, absent stays absent (hidden fields are not appended). The request then passes Laravel's real TrimStrings and ConvertEmptyStringsToNull middleware, so \"\" arrives as null. See DependencyCasesTest::browserRequest().",
-    "deviation: the layers disagree. Known deviations are listed in the findings of epic alexwenzel/nova-components#3; fix tickets: alexwenzel/nova-components#36 (several dependencies, AND), #37 (notEmpty with null), #38 (empty values), #46 (in/notin and \"0\").",
-    "Generated from the real code: JS with node against isSatisfied(), PHP with PHP 8.3 / Laravel 11 / Nova 4.35.3 against the real class."
+    "validation_http: the case values typed as a Nova 4 form submits them (FormData, every value a string): null -> \"\" (an empty Text/Number/Select field sends \"\"), true/false -> \"1\"/\"0\" (Boolean field sends +checked), numbers -> their string (\"0\", \"1\"), strings unchanged, arrays as JSON (MultiSelect/BooleanGroup send JSON.stringify(value), so [] arrives as \"[]\"), absent stays absent (hidden fields are not appended). The request then passes Laravel's real TrimStrings and ConvertEmptyStringsToNull middleware, so \"\" arrives as null. See DependencyCasesTest::browserRequest().",
+    "deviation: optional, explains a case in which the layers disagree. The target behaviour has none.",
+    "Expectations computed from the rules above (independently of the plugin code) and verified against the real code: JS with Vitest against isSatisfied(), PHP with PHPUnit against the real class."
   ],
   "cases": [
     {
@@ -50,24 +52,21 @@
       "dependencies": [{"method":"dependsOn","args":["x",0]}],
       "serialized": [{"field":"x","property":"x","value":0}],
       "values": {},
-      "expected": {"form":false,"validation":true,"validation_http":true,"detail":true},
-      "deviation": "JS compares loosely and undefined != 0, PHP 8 has null == 0: hidden in the form, but rules active and shown on detail. validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", 0) <- null",
       "dependencies": [{"method":"dependsOn","args":["x",0]}],
       "serialized": [{"field":"x","property":"x","value":0}],
       "values": {"x":null},
-      "expected": {"form":false,"validation":true,"validation_http":true,"detail":true},
-      "deviation": "JS null != 0, PHP 8 null == 0: hidden in the form, but rules active and shown on detail. validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", 0) <- \"\"",
       "dependencies": [{"method":"dependsOn","args":["x",0]}],
       "serialized": [{"field":"x","property":"x","value":0}],
       "values": {"x":""},
-      "expected": {"form":true,"validation":false,"validation_http":true,"detail":false},
-      "deviation": "JS \"\" == 0, PHP 8 \"\" != 0: an emptied field shows the container in the form, but its rules are inactive and detail hides it. validation_http: \"\" arrives as null and null == 0, so the rules are active, as the form shows."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", 0) <- 0",
@@ -133,28 +132,53 @@
       "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
+      "id": "dependsOn(\"x\", null) <- absent",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- null",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- \"\"",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- \"a\"",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":"a"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
       "id": "dependsOnNot(\"x\", \"a\") <- absent",
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
       "values": {},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Every dependency also carries value: null (getFieldLayout); validation counts that fallback as a second match, so 2 != 1 dependencies: shown in form and detail, rules inactive. validation_http: as validation."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\") <- null",
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
       "values": {"x":null},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Validation counts the value: null fallback as a second match (2 != 1): shown in form and detail, rules inactive. validation_http: as validation."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\") <- \"\"",
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
       "values": {"x":""},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Validation counts the value: null fallback as a second match (null == \"\", 2 != 1): shown in form and detail, rules inactive. validation_http: as validation (null instead of \"\", same counts)."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\") <- \"a\"",
@@ -189,16 +213,14 @@
       "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":0}],
       "values": {"x":""},
-      "expected": {"form":false,"validation":false,"validation_http":true,"detail":true},
-      "deviation": "JS \"\" == 0 hides the container in the form; PHP 8 \"\" != 0 matches, validation additionally counts the value: null fallback (2 != 1) and stays inactive, detail shows it. validation_http: \"\" arrives as null, null == 0 so \"not\" fails and only the value: null fallback counts (1 == 1): rules active, while the form hides the container."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnNot(\"x\", 0) <- 0",
       "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":0}],
       "values": {"x":0},
-      "expected": {"form":false,"validation":true,"validation_http":false,"detail":true},
-      "deviation": "The excluded value itself: form hides it, but validation and detail match via the value: null fallback (null == 0 in PHP), so rules are active and detail shows the container. validation_http: 0 arrives as \"0\", \"0\" == 0 and null != \"0\", nothing counts: rules inactive, as the form shows."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNot(\"x\", 0) <- \"0\"",
@@ -215,12 +237,39 @@
       "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
+      "id": "dependsOnNot(\"x\", null) <- absent",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- null",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {"x":null},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- \"\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", null) <- \"a\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":null}],
+      "values": {"x":"a"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
       "id": "dependsOnEmpty(\"x\") <- absent",
       "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
       "values": {},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Validation: empty($request->has()) matches and the value: null fallback matches too (2 != 1): shown in form and detail, rules inactive. validation_http: as validation."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnEmpty(\"x\") <- null",
@@ -241,16 +290,14 @@
       "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
       "values": {"x":0},
-      "expected": {"form":true,"validation":true,"validation_http":false,"detail":true},
-      "deviation": "validation_http: 0 arrives as \"0\", the key is present and null != \"0\": rules inactive, while form, validation (typed 0) and detail treat it as empty."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnEmpty(\"x\") <- \"0\"",
       "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
       "values": {"x":"0"},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "JS treats \"0\" as filled (truthy), PHP empty(\"0\") is true: hidden in the form, shown on detail; validation sees a present key and stays inactive."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnEmpty(\"x\") <- \"a\"",
@@ -264,39 +311,35 @@
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
       "values": {},
-      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotEmpty(\"x\") <- null",
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
       "values": {"x":null},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form: the value: null fallback (null == null) shows the container; validation counts has() and the fallback (2 != 1) and stays inactive; detail matches via the fallback. validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotEmpty(\"x\") <- \"\"",
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
       "values": {"x":""},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Detail matches via the value: null fallback (null == \"\"); form and validation hide it."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotEmpty(\"x\") <- 0",
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
       "values": {"x":0},
-      "expected": {"form":false,"validation":false,"validation_http":true,"detail":true},
-      "deviation": "Detail matches via the value: null fallback (null == 0); form and validation hide it. validation_http: 0 arrives as \"0\", has() counts and the fallback does not (null != \"0\"): rules active, while the form hides the container."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnNotEmpty(\"x\") <- \"0\"",
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
       "values": {"x":"0"},
-      "expected": {"form":true,"validation":true,"validation_http":true,"detail":false},
-      "deviation": "PHP empty(\"0\") is true, so detail hides what form and validation treat as filled."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnNotEmpty(\"x\") <- \"a\"",
@@ -359,24 +402,21 @@
       "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
       "values": {},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\", so detail shows the container for an empty value."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- null",
       "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
       "values": {"x":null},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\": detail shows, form and validation hide."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- \"\"",
       "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
       "values": {"x":""},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\" (null == \"\"): detail shows, form and validation hide."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- \"a\"",
@@ -411,24 +451,21 @@
       "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
       "values": {"x":"1"},
-      "expected": {"form":false,"validation":true,"validation_http":true,"detail":true},
-      "deviation": "JS Array.includes compares strictly (\"1\" !== 1), PHP in_array loosely: hidden in the form, rules active, shown on detail. validation_http: as validation."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOnIn(\"x\", [1,2]) <- \"\"",
       "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
       "values": {"x":""},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\" (null == \"\"): detail shows, form and validation hide."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnIn(\"x\", [1,2]) <- 0",
       "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
       "values": {"x":0},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\" (null == 0): detail shows, form and validation hide."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- absent",
@@ -477,8 +514,7 @@
       "dependencies": [{"method":"dependsOnNotIn","args":["x",[1,2]]}],
       "serialized": [{"field":"x","property":"x","value":null,"notin":[1,2]}],
       "values": {"x":"1"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":false},
-      "deviation": "JS Array.includes compares strictly (\"1\" is not in [1, 2]), PHP in_array loosely: shown in the form, rules inactive, hidden on detail. validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotIn(\"x\", [1,2]) <- \"\"",
@@ -499,16 +535,14 @@
       "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["y","b"]}],
       "serialized": [{"field":"x","property":"x","value":"a"},{"field":"y","property":"y","value":"b"}],
       "values": {"x":"a","y":"other"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation requires ALL (AND). Owner decision: AND is the target, fix in phase 4. validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", \"a\")->dependsOn(\"y\", \"b\") <- x=\"other\", y=\"b\"",
       "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["y","b"]}],
       "serialized": [{"field":"x","property":"x","value":"a"},{"field":"y","property":"y","value":"b"}],
       "values": {"x":"other","y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail use OR, validation uses AND (see above). validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", \"a\")->dependsOn(\"y\", \"b\") <- x=\"other\", y=\"other\"",
@@ -529,8 +563,7 @@
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]},{"method":"dependsOnNotEmpty","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true},{"field":"y","property":"y","value":null,"notEmpty":true}],
       "values": {"x":"a","y":null},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail use OR; validation over-counts the value: null fallback for y (3 != 2) and stays inactive. validation_http: as validation."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\")->dependsOnNot(\"y\", \"b\") <- x=\"a\", y=\"b\"",
@@ -544,16 +577,14 @@
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]},{"method":"dependsOnNot","args":["y","b"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"},{"field":"y","property":"y","value":null,"not":"b"}],
       "values": {"x":"c","y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\")->dependsOnNot(\"y\", \"b\") <- x=\"a\", y=\"c\"",
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]},{"method":"dependsOnNot","args":["y","b"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"},{"field":"y","property":"y","value":null,"not":"b"}],
       "values": {"x":"a","y":"c"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\")->dependsOnNot(\"y\", \"b\") <- x=\"c\", y=\"c\"",
@@ -574,16 +605,14 @@
       "dependencies": [{"method":"dependsOnEmpty","args":["x"]},{"method":"dependsOnEmpty","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"empty":true},{"field":"y","property":"y","value":null,"empty":true}],
       "values": {"x":"","y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND). (validation counts x only through the value: null fallback, empty($request->has()) is false for a present key)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnEmpty(\"x\")->dependsOnEmpty(\"y\") <- x=\"a\", y=\"\"",
       "dependencies": [{"method":"dependsOnEmpty","args":["x"]},{"method":"dependsOnEmpty","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"empty":true},{"field":"y","property":"y","value":null,"empty":true}],
       "values": {"x":"a","y":""},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND). (validation counts y only through the value: null fallback)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnEmpty(\"x\")->dependsOnEmpty(\"y\") <- x=\"\", y=\"\"",
@@ -597,24 +626,21 @@
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]},{"method":"dependsOnNotEmpty","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true},{"field":"y","property":"y","value":null,"notEmpty":true}],
       "values": {"x":"","y":""},
-      "expected": {"form":false,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Detail matches via the value: null fallback (null == \"\"); form and validation hide it (validation counts has() and the fallback for both, 4 != 2)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotEmpty(\"x\")->dependsOnNotEmpty(\"y\") <- x=\"a\", y=\"\"",
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]},{"method":"dependsOnNotEmpty","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true},{"field":"y","property":"y","value":null,"notEmpty":true}],
       "values": {"x":"a","y":""},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail use OR; validation counts y twice (has() and the value: null fallback, 3 != 2) and stays inactive."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotEmpty(\"x\")->dependsOnNotEmpty(\"y\") <- x=\"\", y=\"b\"",
       "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]},{"method":"dependsOnNotEmpty","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true},{"field":"y","property":"y","value":null,"notEmpty":true}],
       "values": {"x":"","y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail use OR; validation counts x twice (has() and the value: null fallback, 3 != 2) and stays inactive."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNullOrZero(\"x\")->dependsOnNullOrZero(\"y\") <- x=\"a\", y=\"b\"",
@@ -628,16 +654,14 @@
       "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]},{"method":"dependsOnNullOrZero","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true},{"field":"y","property":"y","value":null,"nullOrZero":true}],
       "values": {"x":0,"y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNullOrZero(\"x\")->dependsOnNullOrZero(\"y\") <- x=\"a\", y=0",
       "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]},{"method":"dependsOnNullOrZero","args":["y"]}],
       "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true},{"field":"y","property":"y","value":null,"nullOrZero":true}],
       "values": {"x":"a","y":0},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNullOrZero(\"x\")->dependsOnNullOrZero(\"y\") <- x=0, y=0",
@@ -658,16 +682,14 @@
       "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]},{"method":"dependsOnIn","args":["y",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]},{"field":"y","property":"y","value":null,"in":["a","b"]}],
       "values": {"x":"a","y":"c"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnIn(\"x\", [\"a\",\"b\"])->dependsOnIn(\"y\", [\"a\",\"b\"]) <- x=\"c\", y=\"b\"",
       "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]},{"method":"dependsOnIn","args":["y",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]},{"field":"y","property":"y","value":null,"in":["a","b"]}],
       "values": {"x":"c","y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnIn(\"x\", [\"a\",\"b\"])->dependsOnIn(\"y\", [\"a\",\"b\"]) <- x=\"a\", y=\"b\"",
@@ -688,16 +710,14 @@
       "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]},{"method":"dependsOnNotIn","args":["y",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]},{"field":"y","property":"y","value":null,"notin":["a","b"]}],
       "values": {"x":"c","y":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"])->dependsOnNotIn(\"y\", [\"a\",\"b\"]) <- x=\"a\", y=\"c\"",
       "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]},{"method":"dependsOnNotIn","args":["y",["a","b"]]}],
       "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]},{"field":"y","property":"y","value":null,"notin":["a","b"]}],
       "values": {"x":"a","y":"c"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"])->dependsOnNotIn(\"y\", [\"a\",\"b\"]) <- x=\"c\", y=\"c\"",
@@ -711,16 +731,14 @@
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]},{"method":"dependsOnNot","args":["x","b"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"},{"field":"x","property":"x","value":null,"not":"b"}],
       "values": {"x":"a"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Two dependencies on the same field. Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\")->dependsOnNot(\"x\", \"b\") <- x=\"b\"",
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]},{"method":"dependsOnNot","args":["x","b"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"},{"field":"x","property":"x","value":null,"not":"b"}],
       "values": {"x":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Two dependencies on the same field. Form and detail show the container when ANY dependency is met (OR), validation and validation_http require ALL (AND)."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOnNot(\"x\", \"a\")->dependsOnNot(\"x\", \"b\") <- x=\"c\"",
@@ -734,24 +752,21 @@
       "dependencies": [{"method":"dependsOnNot","args":["x","a"]},{"method":"dependsOnNot","args":["x","b"]}],
       "serialized": [{"field":"x","property":"x","value":null,"not":"a"},{"field":"x","property":"x","value":null,"not":"b"}],
       "values": {"x":""},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Both \"not\" conditions hold, form and detail show the container; validation and validation_http also count the value: null fallback of each dependency (null == \"\" resp. null == null, 4 != 2) and stay inactive."
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     },
     {
       "id": "dependsOn(\"x\", \"a\")->dependsOn(\"x\", \"b\") <- x=\"a\"",
       "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["x","b"]}],
       "serialized": [{"field":"x","property":"x","value":"a"},{"field":"x","property":"x","value":"b"}],
       "values": {"x":"a"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Two values for the same field exclude each other: with AND (validation, validation_http) the rules are never active, form and detail (OR) show the container for either value."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", \"a\")->dependsOn(\"x\", \"b\") <- x=\"b\"",
       "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["x","b"]}],
       "serialized": [{"field":"x","property":"x","value":"a"},{"field":"x","property":"x","value":"b"}],
       "values": {"x":"b"},
-      "expected": {"form":true,"validation":false,"validation_http":false,"detail":true},
-      "deviation": "Two values for the same field exclude each other (see x=\"a\")."
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
     },
     {
       "id": "dependsOn(\"x\", \"a\")->dependsOn(\"x\", \"b\") <- x=\"c\"",
@@ -759,6 +774,258 @@
       "serialized": [{"field":"x","property":"x","value":"a"},{"field":"x","property":"x","value":"b"}],
       "values": {"x":"c"},
       "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", 10) <- \"10.00\"",
+      "dependencies": [{"method":"dependsOn","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":10}],
+      "values": {"x":"10.00"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", 10) <- \"1e1\"",
+      "dependencies": [{"method":"dependsOn","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":10}],
+      "values": {"x":"1e1"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", 10) <- \" 10 \"",
+      "dependencies": [{"method":"dependsOn","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":10}],
+      "values": {"x":" 10 "},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", 10) <- \"10.5\"",
+      "dependencies": [{"method":"dependsOn","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":10}],
+      "values": {"x":"10.5"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", 10) <- \"0x0A\"",
+      "dependencies": [{"method":"dependsOn","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":10}],
+      "values": {"x":"0x0A"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", 10) <- \"\"",
+      "dependencies": [{"method":"dependsOn","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":10}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", \"01\") <- 1",
+      "dependencies": [{"method":"dependsOn","args":["x","01"]}],
+      "serialized": [{"field":"x","property":"x","value":"01"}],
+      "values": {"x":1},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"01\") <- \"1.0\"",
+      "dependencies": [{"method":"dependsOn","args":["x","01"]}],
+      "serialized": [{"field":"x","property":"x","value":"01"}],
+      "values": {"x":"1.0"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"01\") <- \"a1\"",
+      "dependencies": [{"method":"dependsOn","args":["x","01"]}],
+      "serialized": [{"field":"x","property":"x","value":"01"}],
+      "values": {"x":"a1"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", \"1.50\") <- 1.5",
+      "dependencies": [{"method":"dependsOn","args":["x","1.50"]}],
+      "serialized": [{"field":"x","property":"x","value":"1.50"}],
+      "values": {"x":1.5},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"1.50\") <- \"1.5\"",
+      "dependencies": [{"method":"dependsOn","args":["x","1.50"]}],
+      "serialized": [{"field":"x","property":"x","value":"1.50"}],
+      "values": {"x":"1.5"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- \"1.0\"",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {"x":"1.0"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 10) <- \"10.00\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":10}],
+      "values": {"x":"10.00"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 10) <- \"11\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":10}],
+      "values": {"x":"11"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 10) <- \"\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",10]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":10}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- \"1.0\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":"1.0"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- \"2.00\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":"2.00"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- \"3\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":"3"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [1,2]) <- \"1.0\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":[1,2]}],
+      "values": {"x":"1.0"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [1,2]) <- \"3\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":[1,2]}],
+      "values": {"x":"3"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"0.0\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":"0.0"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"-0\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":"-0"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"0.1\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":"0.1"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"0x0\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":"0x0"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- []",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":[]},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- [\"a\"]",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":["a"]},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- \"[]\"",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":"[]"},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- []",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":[]},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- [\"a\"]",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":["a"]},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- \"[]\"",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":"[]"},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- []",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":[]},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", null) <- []",
+      "dependencies": [{"method":"dependsOn","args":["x",null]}],
+      "serialized": [{"field":"x","property":"x","value":null}],
+      "values": {"x":[]},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\") <- [\"a\"]",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"}],
+      "values": {"x":["a"]},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", \"a\") <- []",
+      "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
+      "values": {"x":[]},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- []",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {"x":[]},
+      "expected": {"form":false,"validation":false,"validation_http":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- []",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]}],
+      "values": {"x":[]},
+      "expected": {"form":true,"validation":true,"validation_http":true,"detail":true}
     }
   ]
 }

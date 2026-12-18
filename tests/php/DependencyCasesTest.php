@@ -11,9 +11,8 @@ use Laravel\Nova\Http\Requests\NovaRequest;
 /**
  * Validation, validation_http and detail layers of tests/fixtures/dependency-cases.json.
  *
- * The table CHARACTERISES the current behaviour. Cases with a "deviation" pin results that differ
- * between form, validation and detail (known bugs, see the fixture's description); they are expected
- * as they are today, not skipped. A fix changes the expectation in the JSON first.
+ * The table describes the target behaviour (alexwenzel/nova-components#38): every layer gives the
+ * same answer for the same input. A behaviour change flips the expectation in the JSON first.
  */
 class DependencyCasesTest extends TestCase
 {
@@ -70,10 +69,11 @@ class DependencyCasesTest extends TestCase
         $container = $this->container($case);
         $container->resolveForDisplay($post);
 
-        // DetailField.vue shows the container as soon as one dependency is satisfied
-        $shown = false;
-        foreach ($container->meta['dependencies'] as $dependency) {
-            $shown = $shown || $dependency['satisfied'];
+        // DetailField.vue shows the container only when every dependency is satisfied
+        $dependencies = $container->meta['dependencies'];
+        $shown = count($dependencies) > 0;
+        foreach ($dependencies as $dependency) {
+            $shown = $shown && $dependency['satisfied'];
         }
 
         $this->assertSame($case['expected']['detail'], $shown);
@@ -111,6 +111,9 @@ class DependencyCasesTest extends TestCase
         }
         if (is_bool($value)) {
             return $value ? '1' : '0'; // Boolean field: +checked
+        }
+        if (is_array($value)) {
+            return json_encode($value); // MultiSelect / BooleanGroup: JSON.stringify(value)
         }
 
         return (string) $value; // FormField: String(value), FormData stringifies numbers
