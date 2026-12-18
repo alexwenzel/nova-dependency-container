@@ -28,6 +28,11 @@
             "Alexwenzel\\DependencyContainer\\": "src/"
         }
     },
+    "autoload-dev": {
+        "psr-4": {
+            "Alexwenzel\\DependencyContainer\\Tests\\": "tests/php/"
+        }
+    },
     "extra": {
         "laravel": {
             "providers": [
@@ -39,5 +44,8 @@
         "sort-packages": true
     },
     "minimum-stability": "dev",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "scripts": {
+        "test": "phpunit"
+    }
 }

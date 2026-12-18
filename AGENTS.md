@@ -35,6 +35,19 @@ npm test               # Vitest: tests/js against tests/fixtures/dependency-case
 
 The form's visibility logic lives in `resources/js/dependencies.js` (`isSatisfied`). Its server-side counterparts are `DependencyContainer::areDependenciesSatisfied()` (validation) and `resolveForDisplay()` (detail). `tests/fixtures/dependency-cases.json` records the current result of all three per case, including known differences (`deviation`). A behaviour change flips the affected expectation there first.
 
+## Tests (PHPUnit)
+
+PHP tests live in `tests/php` (Orchestra Testbench). `DependencyCasesTest` reads the same operator table as Vitest (validation and detail columns). Nova is licensed and not a dependency in `composer.json`, so the test setup is installed on demand and **must not be committed**:
+
+```bash
+composer config repositories.nova composer https://nova.laravel.com   # needs Nova credentials (auth.json / COMPOSER_AUTH)
+composer require --dev laravel/nova:4.35.3 "laravel/framework:^11.0" "orchestra/testbench:^9.0" "phpunit/phpunit:^11.0"
+composer test
+git checkout composer.json
+```
+
+In the harness, `scripts/plugin-test.sh <plugin-dir> --php <8.0-8.4> --laravel <8-11> [--lowest]` does this in Docker on a copy. Testbench/PHPUnit per Laravel major: 8 → `^6.5`/`^9.5`, 9 → `^7.0`/`^9.5`, 10 → `^8.0`/`^10.1`, 11 → `^9.0`/`^11.0`. The tests must run on PHP 8.0 and PHPUnit 9.5 to 11: `public static` data providers with docblock `@dataProvider` (no attributes), no PHP 8.1+ syntax.
+
 ## Rules
 
 - **SemVer, no breaks in patch/minor releases:** no changed signatures of public methods, no removed methods, no raised minimum versions of PHP, Laravel or Nova. Those belong in a major release.
