@@ -54,6 +54,10 @@ jobs:
           TESTBENCH: ${{ matrix.testbench }}
           PHPUNIT: ${{ matrix.phpunit }}
           LOWEST: ${{ matrix.lowest && '--prefer-lowest' || '' }}
+          # Old Laravel versions (and prefer-lowest) have security advisories, which Composer 2.9 hides by
+          # default. This workflow tests compatibility with them, so do not block on advisories.
+          COMPOSER_NO_SECURITY_BLOCKING: '1'
+          COMPOSER_NO_BLOCKING: '1'
         run: |
           if [ -z "$NOVA_USERNAME" ] || [ -z "$NOVA_LICENSE_KEY" ]; then
             echo "::error::Repository secrets NOVA_USERNAME and NOVA_LICENSE_KEY are not set"
