@@ -22,16 +22,15 @@ Release = PR `develop` → `master` merged with a **merge commit, never squash**
 
 ## Development
 
-The maintainer develops this plugin inside a private harness repo (`alexwenzel/nova-components`, Laravel app + browser tests), where it is checked out as a submodule at `nova-components/<Name>`. Frontend assets are built there with Node 18 (verified), against Nova's sources in `../../vendor/laravel/nova`:
+The maintainer develops this plugin inside a private harness repo (`alexwenzel/nova-components`, Laravel app + browser tests), where it is checked out as a submodule at `nova-components/<Name>`. Frontend assets are built there in Docker (no Node on the host):
 
 ```bash
-npm run nova:install   # once, installs Nova's JS dependencies
-npm ci
-npm run dev            # or: npm run watch / npm run prod
-npm test               # Vitest: tests/js against tests/fixtures/dependency-cases.json, needs no Nova
+scripts/plugin-npm.sh DependencyContainer prod   # or: dev / watch
 ```
 
-`dist/` is **committed**. After any change below `resources/`, run `npm run prod` and commit `dist/`. The bundle includes Nova's JS mixins (`laravel-nova` alias) and their dependencies from the Nova version installed in `../../vendor/laravel/nova`, so a rebuild against another Nova version changes `dist/` beyond your own change. The committed bundle is reproduced byte for byte with Nova 4.18.0–4.21.0 whose npm dependencies were installed with npm 6 `npm install` (Node 14, `.nvmrc`) at `/Users/alex/Projekte/alexwenzel/nova-components/vendor/laravel/nova` (npm 6 writes that path into the bundled `axios/package.json`); the plugin build itself may run on Node 18. Build against that setup and name the Nova version in the PR.
+Vitest (`npm test`, `tests/js` against `tests/fixtures/dependency-cases.json`) needs no Nova.
+
+`dist/` is **committed**. After any change below `resources/`, run a `prod` build and commit `dist/` (including `dist/js/field.js.LICENSE.txt`). The bundle includes Nova's JS mixins (`laravel-nova` alias) and their npm dependencies, so a build against another Nova version changes `dist/` far beyond your own change. The harness script therefore always builds against a fixed **build Nova**: Nova 4.21.0 whose npm dependencies were installed with npm 6 (Node 14) at `/Users/alex/Projekte/alexwenzel/nova-components/vendor/laravel/nova` (npm 6 writes that path into the bundled `axios/package.json`); the plugin build itself runs on Node 18 with `npm ci`. With that setup a build of an unchanged checkout reproduces the committed `dist/` byte for byte, so the dist diff of a PR contains only its own change (alexwenzel/nova-components#45). Do not build against the app's `vendor/laravel/nova`.
 
 The form's visibility logic lives in `resources/js/dependencies.js` (`isSatisfied`). Its server-side counterparts are `DependencyContainer::areDependenciesSatisfied()` (validation) and `resolveForDisplay()` (detail). `tests/fixtures/dependency-cases.json` records the current result of all three per case, including known differences (`deviation`). A behaviour change flips the affected expectation there first.
 
