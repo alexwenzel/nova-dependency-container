@@ -28,9 +28,12 @@ The maintainer develops this plugin inside a private harness repo (`alexwenzel/n
 npm run nova:install   # once, installs Nova's JS dependencies
 npm ci
 npm run dev            # or: npm run watch / npm run prod
+npm test               # Vitest: tests/js against tests/fixtures/dependency-cases.json, needs no Nova
 ```
 
-`dist/` is **committed**. After any change below `resources/`, run `npm run prod` and commit `dist/`.
+`dist/` is **committed**. After any change below `resources/`, run `npm run prod` and commit `dist/`. The bundle includes Nova's JS mixins (`laravel-nova` alias) and their dependencies from the Nova version installed in `../../vendor/laravel/nova`, so a rebuild against another Nova version changes `dist/` beyond your own change; name that version in the PR.
+
+The form's visibility logic lives in `resources/js/dependencies.js` (`isSatisfied`). Its server-side counterparts are `DependencyContainer::areDependenciesSatisfied()` (validation) and `resolveForDisplay()` (detail). `tests/fixtures/dependency-cases.json` records the current result of all three per case, including known differences (`deviation`). A behaviour change flips the affected expectation there first.
 
 ## Rules
 
