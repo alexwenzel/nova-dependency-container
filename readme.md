@@ -2,6 +2,8 @@
 
 Show, hide and validate groups of Laravel Nova fields depending on the value of other fields.
 
+Project page: [w3entwickler.de/software/nova-dependency-container](https://w3entwickler.de/software/nova-dependency-container)
+
 [![Latest Version on Packagist](https://img.shields.io/packagist/v/alexwenzel/nova-dependency-container.svg)](https://packagist.org/packages/alexwenzel/nova-dependency-container)
 [![Total Downloads](https://img.shields.io/packagist/dt/alexwenzel/nova-dependency-container.svg)](https://packagist.org/packages/alexwenzel/nova-dependency-container)
 [![License](https://img.shields.io/packagist/l/alexwenzel/nova-dependency-container.svg)](LICENSE.md)
