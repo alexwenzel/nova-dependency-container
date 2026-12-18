@@ -86,6 +86,33 @@ describe('isSatisfied()', () => {
     })
 })
 
+describe('numbers and arrays', () => {
+    it('compares numeric strings as numbers, everything else strictly', () => {
+        const ten = [{field: 'x', property: 'x', value: 10}]
+        for (const value of ['10.00', '1e1', '+10', '10.', ' 10 ', 10]) {
+            expect(isSatisfied(ten, {x: value}, '')).toBe(true)
+        }
+        for (const value of ['0x0A', '10a', '1 0', '', 'Infinity']) {
+            expect(isSatisfied(ten, {x: value}, '')).toBe(false)
+        }
+        expect(isSatisfied([{field: 'x', property: 'x', value: '.5'}], {x: '0.50'}, '')).toBe(true)
+    })
+
+    it('treats "0.0" and "-0" as zero, but not "0x0"', () => {
+        const nullOrZero = [{field: 'x', property: 'x', value: null, nullOrZero: true}]
+        expect(isSatisfied(nullOrZero, {x: '0.0'}, '')).toBe(true)
+        expect(isSatisfied(nullOrZero, {x: '-0'}, '')).toBe(true)
+        expect(isSatisfied(nullOrZero, {x: '0x0'}, '')).toBe(false)
+    })
+
+    it('treats an empty array and the JSON "[]" as empty', () => {
+        const empty = [{field: 'x', property: 'x', value: null, empty: true}]
+        expect(isSatisfied(empty, {x: []}, '')).toBe(true)
+        expect(isSatisfied(empty, {x: ' [] '}, '')).toBe(true)
+        expect(isSatisfied(empty, {x: ['a']}, '')).toBe(false)
+    })
+})
+
 describe('isSatisfiedOnDetail()', () => {
     it('shows the container only when every dependency is satisfied (AND, #36)', () => {
         expect(isSatisfiedOnDetail([{satisfied: true}, {satisfied: true}])).toBe(true)

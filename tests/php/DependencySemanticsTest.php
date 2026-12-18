@@ -86,6 +86,32 @@ class DependencySemanticsTest extends TestCase
         $this->assertTrue($this->shownOnDetail(DependencyContainer::make([])->dependsOn('date', '2026-12-18'), ['date' => $value]));
     }
 
+    public function test_an_empty_array_attribute_on_the_model_is_empty()
+    {
+        $post = new Post();
+        $post->setRawAttributes(['tags' => json_encode([])]);
+        $post->mergeCasts(['tags' => 'array']);
+
+        $container = DependencyContainer::make([])->dependsOnEmpty('tags')->dependsOnNullOrZero('tags');
+        $container->resolveForDisplay($post);
+        $this->assertSame([true, true], array_column($container->meta['dependencies'], 'satisfied'));
+
+        $post->setRawAttributes(['tags' => json_encode(['a'])]);
+        $container->resolveForDisplay($post);
+        $this->assertSame([false, false], array_column($container->meta['dependencies'], 'satisfied'));
+    }
+
+    public function test_decimal_casts_compare_numerically_on_the_detail_page()
+    {
+        $post = new Post();
+        $post->setRawAttributes(['price' => '10']);
+        $post->mergeCasts(['price' => 'decimal:2']);
+
+        $container = DependencyContainer::make([])->dependsOn('price', 10)->dependsOnIn('price', [5, 10]);
+        $container->resolveForDisplay($post);
+        $this->assertSame([true, true], array_column($container->meta['dependencies'], 'satisfied'));
+    }
+
     private function shownOnDetail(DependencyContainer $container, array $attributes)
     {
         $post = new Post();

@@ -112,6 +112,9 @@ class DependencyCasesTest extends TestCase
         if (is_bool($value)) {
             return $value ? '1' : '0'; // Boolean field: +checked
         }
+        if (is_array($value)) {
+            return json_encode($value); // MultiSelect / BooleanGroup: JSON.stringify(value)
+        }
 
         return (string) $value; // FormField: String(value), FormData stringifies numbers
     }
