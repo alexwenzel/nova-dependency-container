@@ -8,10 +8,11 @@
  * - Every dependency has exactly one operator (`empty`, `notEmpty`, `nullOrZero`, `not`, `in`, `notin`,
  *   otherwise `value`). The `value: null` every dependency carries is not checked for the others.
  * - Several dependencies are combined with AND; without dependencies the container stays hidden.
- * - Empty means `undefined`, `null` or a string that is empty after trimming. `0`, `'0'` and `false`
- *   are values.
- * - Values are normalized before a strict comparison: `true` -> `'1'`, `false` -> `'0'`, number -> its
- *   string, string -> trimmed. An empty value only equals an empty target.
+ * - Empty means `undefined`, `null`, a string that is empty after trimming, an empty array, or the
+ *   string `'[]'` (Nova submits an empty multi-select as JSON). `0`, `'0'` and `false` are values.
+ * - Values are normalized: `true` -> `'1'`, `false` -> `'0'`, number -> its string, string -> trimmed.
+ *   If both normalized values are numeric (`'10.00'`, `'1e1'`), they are compared as numbers,
+ *   otherwise strictly. An empty value only equals an empty target.
  *
  * @param {Array<Object>} dependencies the container's `dependencies` meta (see DependencyContainer::getFieldLayout)
  * @param {Object} values current values of the watched fields, keyed by field attribute
@@ -56,7 +57,7 @@ export function matches(dependency, value) {
     }
 
     if (has('nullOrZero')) {
-        return isEmpty(value) || normalize(value) === '0';
+        return isEmpty(value) || (isNumeric(normalize(value)) && Number(normalize(value)) === 0);
     }
 
     if (has('not')) {
@@ -76,10 +77,29 @@ export function matches(dependency, value) {
 
 /**
  * @param {*} value
- * @returns {boolean} true for undefined, null and strings that are empty after trimming
+ * @returns {boolean} true for undefined, null, strings that are empty after trimming, empty arrays and '[]'
  */
 export function isEmpty(value) {
-    return value === undefined || value === null || (typeof value === 'string' && value.trim() === '');
+    if (value === undefined || value === null) {
+        return true;
+    }
+
+    if (Array.isArray(value)) {
+        return value.length === 0;
+    }
+
+    return typeof value === 'string' && ['', '[]'].includes(value.trim());
+}
+
+// decimal notation with optional exponent, like PHP's is_numeric() on a trimmed string (no hex, no Infinity)
+const NUMERIC = /^[+-]?([0-9]+(\.[0-9]*)?|\.[0-9]+)([eE][+-]?[0-9]+)?$/;
+
+/**
+ * @param {*} normalized a value returned by normalize()
+ * @returns {boolean}
+ */
+export function isNumeric(normalized) {
+    return typeof normalized === 'string' && NUMERIC.test(normalized);
 }
 
 /**
@@ -107,7 +127,14 @@ function equals(value, target) {
         return isEmpty(value) && isEmpty(target);
     }
 
-    return normalize(value) === normalize(target);
+    const left = normalize(value);
+    const right = normalize(target);
+
+    if (isNumeric(left) && isNumeric(right)) {
+        return Number(left) === Number(right);
+    }
+
+    return left === right;
 }
 
 function isIn(value, list) {

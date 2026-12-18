@@ -301,7 +301,10 @@ class DependencyContainer extends Field
         }
 
         if (array_key_exists('nullOrZero', $dependency)) {
-            return $this->isEmptyDependencyValue($value) || $this->normalizeDependencyValue($value) === '0';
+            $normalized = $this->normalizeDependencyValue($value);
+
+            return $this->isEmptyDependencyValue($value)
+                || ($this->isNumericDependencyValue($normalized) && (float) $normalized == 0);
         }
 
         if (array_key_exists('not', $dependency)) {
@@ -320,18 +323,34 @@ class DependencyContainer extends Field
     }
 
     /**
-     * Empty means null (also: missing) or a string that is empty after trimming. 0, '0' and false are values.
+     * Empty means null (also: missing), a string that is empty after trimming, an empty array, or the string
+     * '[]' (Nova submits an empty multi-select as JSON). 0, '0' and false are values.
      *
      * @param mixed $value
      * @return bool
      */
     protected function isEmptyDependencyValue($value)
     {
-        return $value === null || $this->normalizeDependencyValue($value) === '';
+        if ($value === null || $value === []) {
+            return true;
+        }
+
+        return in_array($this->normalizeDependencyValue($value), ['', '[]'], true);
     }
 
     /**
-     * Normalizes a value for a strict comparison: BackedEnum -> its value, true/false -> '1'/'0',
+     * Whether a normalized value is a number in decimal or exponent notation ('10', '10.00', '1e1').
+     *
+     * @param mixed $normalized a value returned by normalizeDependencyValue()
+     * @return bool
+     */
+    protected function isNumericDependencyValue($normalized)
+    {
+        return is_string($normalized) && is_numeric($normalized);
+    }
+
+    /**
+     * Normalizes a value for the comparison: BackedEnum -> its value, true/false -> '1'/'0',
      * numbers -> their string, strings (and objects with __toString) -> trimmed string.
      *
      * @param mixed $value
@@ -369,7 +388,14 @@ class DependencyContainer extends Field
             return $this->isEmptyDependencyValue($value) && $this->isEmptyDependencyValue($target);
         }
 
-        return $this->normalizeDependencyValue($value) === $this->normalizeDependencyValue($target);
+        $left = $this->normalizeDependencyValue($value);
+        $right = $this->normalizeDependencyValue($target);
+
+        if ($this->isNumericDependencyValue($left) && $this->isNumericDependencyValue($right)) {
+            return (float) $left == (float) $right;
+        }
+
+        return $left === $right;
     }
 
     /**
