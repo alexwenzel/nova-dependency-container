@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Runs with PHPUnit 9.5 to 11 (Laravel 8 to 11). Nova is not a dependency of this file:
+     install it together with Testbench and PHPUnit as described in AGENTS.md (Tests). -->
+<phpunit bootstrap="vendor/autoload.php" colors="true" cacheResult="false">
+    <testsuites>
+        <testsuite name="DependencyContainer">
+            <directory suffix="Test.php">tests/php</directory>
+        </testsuite>
+    </testsuites>
+</phpunit>
