@@ -124,13 +124,12 @@ The package supports these kinds of dependencies:
 
 The form, server-side validation and the detail page evaluate dependencies with the same rules:
 
-- **Empty** means not set, `null`, or a string that is empty after trimming (`''`, `'  '`). `0`, `'0'` and `false` are values, not empty.
-- **Comparison:** both sides are normalized, then compared strictly. `true` becomes `'1'`, `false` becomes `'0'`, numbers become their string, strings are trimmed, a backed enum becomes its value. So `1`, `'1'` and `true` are equal, as are `'a'` and `' a '`, while `0` does not equal an empty field. This also applies to the lists of `dependsOnIn` and `dependsOnNotIn`, so `[1, 2]` matches the string `'1'` a form submits.
+- **Empty** means not set, `null`, a string that is empty after trimming (`''`, `'  '`), or an empty array (`[]`, also the `'[]'` an empty multi-select submits). `0`, `'0'` and `false` are values, not empty.
+- **Comparison:** both sides are normalized: `true` becomes `'1'`, `false` becomes `'0'`, numbers become their string, strings are trimmed, a backed enum becomes its value. If both are numeric (decimal or exponent notation), they are compared as numbers, otherwise strictly as strings. So `1`, `'1'`, `'1.0'` and `true` are equal, as are `10`, `'10.00'` and `'1e1'`, and `'a'` and `' a '`, while `0` does not equal an empty field. `dependsOnNullOrZero` accepts any numeric zero (`0`, `'0'`, `'0.0'`). This also applies to the lists of `dependsOnIn` and `dependsOnNotIn`, so `[1, 2]` matches the string `'1'` a form submits.
 
-Two consequences to keep in mind:
+One consequence to keep in mind:
 
 - An unchecked `Boolean` field holds `false` (`'0'` when submitted), which is a value. Use `dependsOn('flag', true)` or `dependsOn('flag', false)` for checkboxes, not `dependsOnEmpty` / `dependsOnNotEmpty`.
-- Numbers are compared as strings, not numerically: `10` equals `'10'`, but not `'10.00'` (for example a `decimal:2` cast on the detail page). Use the form the field actually holds.
 
 These dependencies can be combined by chaining the methods on the `DependencyContainer` field:
 
