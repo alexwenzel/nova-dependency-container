@@ -21,9 +21,18 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 - Composer archives no longer contain development files (tests, CI, docs, agent rules).
 - The frontend build is reproducible: `dist/` is rebuilt against a fixed Nova version, so later rebuilds are byte-identical. The compiled code changed, the behaviour did not.
 - Allows Laravel 13 (`laravel/framework` `^13.0`, contributed in #64). Laravel 12 and 13 need Nova 5, which the CI does not cover yet; reported working with Laravel 13 / Nova 5 / PHP 8.5.
+- Dependency values are normalized before they are compared, the same way in the form, the validation and the detail page: `true`/`false` become `'1'`/`'0'`, numbers become strings, strings are trimmed, a backed enum becomes its value. `'1'`, `1` and `true` are therefore equal.
+- If both values are numeric, they are compared as numbers: `'10.00'` equals `10`, `'01'` equals `1`, `'1e1'` equals `10`; `dependsOnNullOrZero` accepts any numeric zero such as `'0.0'`. Other values are compared strictly.
+- An empty array (`[]`, also the `'[]'` an empty multi-select submits) counts as empty.
+- An unchecked `Boolean` field (`false`, submitted as `'0'`) counts as filled: it satisfies `dependsOnNotEmpty` and no longer `dependsOnEmpty`. Use `dependsOn('flag', true)` or `dependsOn('flag', false)` for checkboxes.
+- Strings that contain only whitespace count as empty in the form too, as they already did on the server.
 
 ### Fixed
 
+- A container with several dependencies is shown in the form and on the detail page only when **all** of them are met, as the validation already required. Before, one met dependency showed it (alexwenzel/nova-components#36).
+- A field that has never been filled no longer satisfies `dependsOnNotEmpty`, `dependsOn('field', $value)` or `dependsOnIn` (alexwenzel/nova-components#37).
+- Empty values: `dependsOn('field', 0)` is no longer met by an empty field, a stored `null` or `''` no longer shows `dependsOnIn` and `dependsOnNotEmpty` containers on the detail page, and `dependsOnNot` with an empty field now also applies the container's validation rules, not only shows it (alexwenzel/nova-components#38).
+- `'0'` counts as filled in the form, the validation and the detail page alike, and `dependsOnIn` / `dependsOnNotIn` treat `'1'` and `1` as equal in the form too (alexwenzel/nova-components#46).
 - Compatibility with Nova 5: `DependencyContainer::resolve()`, `resolveForDisplay()`, `getRules()`, `getCreationRules()`, `getUpdateRules()`, `HasDependencies::availableFields()` and `ActionController::store()` declare the return types of their Nova parents (contributed in #59). Classes that override these methods must declare the same return types.
 
 ## [1.13] - 2025-03-25
