@@ -8,6 +8,10 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-19
+
+Major release. **Breaking:** classes that override `resolve()`, `resolveForDisplay()`, `getRules()`, `getCreationRules()`, `getUpdateRules()`, `availableFields()` or `ActionController::store()` must declare the same return types (see Fixed). Containers with several dependencies, empty values and `'0'` are now evaluated the same way in the form, the validation and the detail page, which can show or hide a container differently than 1.13 (see Changed and Fixed).
+
 ### Added
 
 - PHPUnit test suite (Orchestra Testbench) and CI: `composer validate` and `php -l` on PHP 8.0 to 8.4, PHPUnit matrix for Laravel 8 to 11 with Nova 4.
@@ -130,7 +134,8 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 - Initial release: working copy of [epartment/nova-dependency-container](https://github.com/epartment/nova-dependency-container) for Nova 4 and PHP 8.
 
-[Unreleased]: https://github.com/alexwenzel/nova-dependency-container/compare/1.13...HEAD
+[Unreleased]: https://github.com/alexwenzel/nova-dependency-container/compare/2.0.0...HEAD
+[2.0.0]: https://github.com/alexwenzel/nova-dependency-container/compare/1.13...2.0.0
 [1.13]: https://github.com/alexwenzel/nova-dependency-container/compare/1.12...1.13
 [1.12]: https://github.com/alexwenzel/nova-dependency-container/compare/1.11...1.12
 [1.11]: https://github.com/alexwenzel/nova-dependency-container/compare/1.10...1.11
