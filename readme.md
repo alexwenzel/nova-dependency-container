@@ -113,7 +113,7 @@ The package supports these kinds of dependencies:
 | Method | The container is visible while the field … |
 | --- | --- |
 | `dependsOn('field', $value)` | equals `$value` (an empty `$value` such as `null` matches only an empty field) |
-| `dependsOnNot('field', $value)` | is anything but `$value` (an empty field counts as "not `$value`") |
+| `dependsOnNot('field', $value)` | is anything but `$value` (an empty field counts as "not `$value`", unless `$value` itself is empty such as `null`) |
 | `dependsOnEmpty('field')` | is empty |
 | `dependsOnNotEmpty('field')` | has a value |
 | `dependsOnNullOrZero('field')` | is empty, `0`, `'0'` or `false` |
@@ -130,6 +130,7 @@ The form, server-side validation and the detail page evaluate dependencies with 
 One consequence to keep in mind:
 
 - An unchecked `Boolean` field holds `false` (`'0'` when submitted), which is a value. Use `dependsOn('flag', true)` or `dependsOn('flag', false)` for checkboxes, not `dependsOnEmpty` / `dependsOnNotEmpty`.
+- The detail page compares the **stored** value. A `Boolean` with custom values (`->values('yes', 'no')`) stores `'yes'`/`'no'`, so `dependsOn('flag', true)` works in the form but not on the detail page; depend on the stored value there (e.g. `dependsOn('flag', 'yes')` in a container shown only on detail).
 
 These dependencies can be combined by chaining the methods on the `DependencyContainer` field:
 
