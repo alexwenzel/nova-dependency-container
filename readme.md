@@ -46,10 +46,10 @@ This plugin is based on [epartment/nova-dependency-container](https://github.com
 | | Tested in CI | Declared in `composer.json` |
 | --- | --- | --- |
 | PHP | 8.0, 8.1, 8.2, 8.3, 8.4 | ^8.0 |
-| Laravel | 8, 9, 10, 11 | 8 to 12 |
+| Laravel | 8, 9, 10, 11 | 8 to 13 |
 | Laravel Nova | 4 (4.35.3) | ^4.0 \| ^5.0 |
 
-Every push is tested against PHP 8.0 to 8.4 with Laravel 8 to 11 and Nova 4, plus browser tests in a real Nova 4 app. Laravel 12 and Nova 5 are allowed by `composer.json` but are **not covered by the test suite**.
+Every push is tested against PHP 8.0 to 8.4 with Laravel 8 to 11 and Nova 4, plus browser tests in a real Nova 4 app. Laravel 12 and 13 and Nova 5 are allowed by `composer.json` but are **not covered by the test suite** (Laravel 12 and 13 need Nova 5).
 
 ## Installation
 

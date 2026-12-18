@@ -7,7 +7,7 @@ Applies to every agent session in this repo, whatever the tool. `CLAUDE.md` impo
 A Laravel Nova field container that shows or hides groups of fields depending on the values of other fields (`dependsOn`, `dependsOnNot`, `dependsOnIn`, `dependsOnEmpty`, …), including nested containers and form validation.
 
 - Package: `alexwenzel/nova-dependency-container`, namespace `Alexwenzel\DependencyContainer`
-- Supports: PHP ^8.0, Laravel 8–12, Nova ^4 | ^5 (see `composer.json`). Real users run this in production.
+- Supports: PHP ^8.0, Laravel 8–13, Nova ^4 | ^5 (see `composer.json`). Real users run this in production.
 - Layout: PHP in `src/` (`DependencyContainer.php`, `HasDependencies.php`, `ActionHasDependencies.php`), Vue in `resources/js/components/` (`FormField.vue`, `DetailField.vue`), compiled output in `dist/`.
 
 ## Branches
