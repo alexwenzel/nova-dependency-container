@@ -185,59 +185,35 @@ class DependencyContainer extends Field
         }
 
         foreach ($this->meta['dependencies'] as $index => $dependency) {
+            $satisfied = $this->dependencyMatches($dependency, $this->dependencyValueOf($resource, $dependency['property']));
 
-            $this->meta['dependencies'][$index]['satisfied'] = false;
-
-            if (array_key_exists('empty', $dependency) && empty($resource->{$dependency['property']})) {
-                $this->meta['dependencies'][$index]['satisfied'] = true;
-                continue;
-            }
-            // inverted `empty()`
-            if (array_key_exists('notEmpty', $dependency) && !empty($resource->{$dependency['property']})) {
-                $this->meta['dependencies'][$index]['satisfied'] = true;
-                continue;
-            }
-            // inverted
-            if (array_key_exists('nullOrZero', $dependency) && in_array($resource->{$dependency['property']},
-                    [null, 0, '0'], true)) {
-                $this->meta['dependencies'][$index]['satisfied'] = true;
-                continue;
-            }
-
-            if (array_key_exists('not', $dependency) && $resource->{$dependency['property']} != $dependency['not']) {
-                $this->meta['dependencies'][$index]['satisfied'] = true;
-                continue;
-            }
-
-            if (array_key_exists('in', $dependency) && in_array($resource->{$dependency['property']}, $dependency['in'])) {
-                $this->meta['dependencies'][$index]['satisfied'] = true;
-                continue;
-            }
-
-            if (array_key_exists('notin', $dependency) && !in_array($resource->{$dependency['property']}, $dependency['notin'])) {
-                $this->meta['dependencies'][$index]['satisfied'] = true;
-                continue;
-            }
-
-            if (array_key_exists('value', $dependency)) {
-                if (is_array($resource)) {
-                    if (isset($resource[$dependency['property']]) && $dependency['value'] == $resource[$dependency['property']]) {
-                        $this->meta['dependencies'][$index]['satisfied'] = true;
-                    }
-                    continue;
-                } elseif ($dependency['value'] == $resource->{$dependency['property']}) {
-                    $this->meta['dependencies'][$index]['satisfied'] = true;
-                    continue;
-                }
-                // @todo: quickfix for MorphTo
+            // @todo: quickfix for MorphTo: dependsOn('commentable', 'Post') matches a *_type ending in \Post
+            if (!$satisfied && $this->isValueDependency($dependency) && is_object($resource)
+                && method_exists($resource, 'getAttribute')
+                && !$this->isEmptyDependencyValue($dependency['value'] ?? null)) {
                 $morphable_attribute = $resource->getAttribute($dependency['property'] . '_type');
-                if ($morphable_attribute !== null && Str::endsWith($morphable_attribute, '\\' . $dependency['value'])) {
-                    $this->meta['dependencies'][$index]['satisfied'] = true;
-                    continue;
-                }
+                $satisfied = is_string($morphable_attribute)
+                    && Str::endsWith($morphable_attribute, '\\' . $this->normalizeDependencyValue($dependency['value'] ?? null));
             }
 
+            $this->meta['dependencies'][$index]['satisfied'] = $satisfied;
         }
+    }
+
+    /**
+     * Value of a dependency's property on the resource shown on the detail page (model attribute or array key).
+     *
+     * @param mixed  $resource
+     * @param string $property
+     * @return mixed
+     */
+    protected function dependencyValueOf($resource, $property)
+    {
+        if (is_array($resource)) {
+            return $resource[$property] ?? null;
+        }
+
+        return $resource->{$property};
     }
 
     /**
@@ -295,58 +271,142 @@ class DependencyContainer extends Field
             return false;
         }
 
-        $satisfiedCounts = 0;
-        foreach ($this->meta['dependencies'] as $index => $dependency) {
-
-            // dependsOnEmpty
-            if (array_key_exists('empty', $dependency) && empty($request->has($dependency['property']))) {
-                $satisfiedCounts++;
-            }
-
-            // dependsOnNotEmpty
-            if (array_key_exists('notEmpty', $dependency) && !empty($request->has($dependency['property']))) {
-                $satisfiedCounts++;
-            }
-
-            // dependsOnNullOrZero
-            if (array_key_exists('nullOrZero', $dependency)
-                && in_array($request->get($dependency['property']), [null, 0, '0', ''], true)) {
-                $satisfiedCounts++;
-            }
-
-            // dependsOnIn
-            if (array_key_exists('in', $dependency)
-                && in_array($request->get($dependency['property']), $dependency['in'])) {
-                $satisfiedCounts++;
-            }
-
-            // dependsOnNotIn
-            if (array_key_exists('notin', $dependency)
-                && !in_array($request->get($dependency['property']), $dependency['notin'])) {
-                $satisfiedCounts++;
-            }
-
-            // dependsOnNot
-            if (array_key_exists('not', $dependency) && $dependency['not'] != $request->get($dependency['property'])) {
-                $satisfiedCounts++;
-            }
-
-            // dependsOn
-            if (array_key_exists('value', $dependency)
-                && !array_key_exists('in', $dependency)
-                && !array_key_exists('notin', $dependency)
-                && !array_key_exists('nullOrZero', $dependency)) {
-                if ($dependency['value'] instanceof BackedEnum) {
-                    if ($dependency['value']->value == $request->get($dependency['property'])) {
-                        $satisfiedCounts++;
-                    }
-                } elseif ($dependency['value'] == $request->get($dependency['property'])) {
-                    $satisfiedCounts++;
-                }
+        foreach ($this->meta['dependencies'] as $dependency) {
+            if (!$this->dependencyMatches($dependency, $request->get($dependency['property']))) {
+                return false;
             }
         }
 
-        return $satisfiedCounts == count($this->meta['dependencies']);
+        return true;
+    }
+
+    /**
+     * Whether a single dependency is met by the given value of its field. Every dependency has exactly one
+     * operator (empty, notEmpty, nullOrZero, not, in, notin, otherwise value); the `value => null` that
+     * getFieldLayout() adds to every dependency is only checked for dependsOn(). Same rules as
+     * resources/js/dependencies.js.
+     *
+     * @param array $dependency
+     * @param mixed $value
+     * @return bool
+     */
+    protected function dependencyMatches(array $dependency, $value)
+    {
+        if (array_key_exists('empty', $dependency)) {
+            return $this->isEmptyDependencyValue($value);
+        }
+
+        if (array_key_exists('notEmpty', $dependency)) {
+            return !$this->isEmptyDependencyValue($value);
+        }
+
+        if (array_key_exists('nullOrZero', $dependency)) {
+            return $this->isEmptyDependencyValue($value) || $this->normalizeDependencyValue($value) === '0';
+        }
+
+        if (array_key_exists('not', $dependency)) {
+            return !$this->dependencyValuesEqual($value, $dependency['not']);
+        }
+
+        if (array_key_exists('in', $dependency)) {
+            return $this->dependencyValueIn($value, $dependency['in']);
+        }
+
+        if (array_key_exists('notin', $dependency)) {
+            return !$this->dependencyValueIn($value, $dependency['notin']);
+        }
+
+        return $this->dependencyValuesEqual($value, $dependency['value'] ?? null);
+    }
+
+    /**
+     * Empty means null (also: missing) or a string that is empty after trimming. 0, '0' and false are values.
+     *
+     * @param mixed $value
+     * @return bool
+     */
+    protected function isEmptyDependencyValue($value)
+    {
+        return $value === null || $this->normalizeDependencyValue($value) === '';
+    }
+
+    /**
+     * Normalizes a value for a strict comparison: BackedEnum -> its value, true/false -> '1'/'0',
+     * numbers -> their string, strings (and objects with __toString) -> trimmed string.
+     *
+     * @param mixed $value
+     * @return mixed
+     */
+    protected function normalizeDependencyValue($value)
+    {
+        if ($value instanceof BackedEnum) {
+            $value = $value->value;
+        }
+
+        if (is_bool($value)) {
+            return $value ? '1' : '0';
+        }
+
+        if (is_int($value) || is_float($value)) {
+            return (string) $value;
+        }
+
+        if (is_string($value) || (is_object($value) && method_exists($value, '__toString'))) {
+            return trim((string) $value);
+        }
+
+        return $value;
+    }
+
+    /**
+     * @param mixed $value
+     * @param mixed $target
+     * @return bool
+     */
+    protected function dependencyValuesEqual($value, $target)
+    {
+        if ($this->isEmptyDependencyValue($value) || $this->isEmptyDependencyValue($target)) {
+            return $this->isEmptyDependencyValue($value) && $this->isEmptyDependencyValue($target);
+        }
+
+        return $this->normalizeDependencyValue($value) === $this->normalizeDependencyValue($target);
+    }
+
+    /**
+     * @param mixed $value
+     * @param array $list
+     * @return bool
+     */
+    protected function dependencyValueIn($value, $list)
+    {
+        if ($this->isEmptyDependencyValue($value)) {
+            return false;
+        }
+
+        foreach ((array) $list as $item) {
+            if ($this->dependencyValuesEqual($value, $item)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether the dependency compares its `value` (dependsOn), i.e. has none of the other operators.
+     *
+     * @param array $dependency
+     * @return bool
+     */
+    protected function isValueDependency(array $dependency)
+    {
+        foreach (['empty', 'notEmpty', 'nullOrZero', 'not', 'in', 'notin'] as $operator) {
+            if (array_key_exists($operator, $dependency)) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

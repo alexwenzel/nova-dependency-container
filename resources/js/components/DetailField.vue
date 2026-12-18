@@ -28,15 +28,12 @@ export default {
 
     methods: {
 
+        // shown only when every dependency is satisfied (AND, like the form and the validation)
         updateDependencyStatus() {
-            for (let dependency of this.field.dependencies) {
-                if (dependency.satisfied) {
-                    this.dependenciesSatisfied = true;
-                    return;
-                }
-            }
+            const dependencies = this.field.dependencies;
 
-            this.dependenciesSatisfied = false;
+            this.dependenciesSatisfied = dependencies.length > 0
+                && dependencies.every(dependency => dependency.satisfied);
         },
 
     }
