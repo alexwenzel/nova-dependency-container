@@ -4,6 +4,8 @@ name: CI
 
 on:
   pull_request:
+    # labeled/unlabeled: the changelog job reacts to the label no-changelog.
+    types: [opened, synchronize, reopened, labeled, unlabeled]
   push:
     branches: [develop, master]
 
@@ -60,3 +62,51 @@ jobs:
       # Only the test dependencies are needed; Nova's own JS (needed for the dist/ build) is not.
       - run: npm ci --no-audit --no-fund
       - run: npm test
+
+  changelog-script:
+    name: changelog script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - name: Self-test of changelog-section.sh
+        run: bash .github/scripts/changelog-section.test.sh
+
+      - name: CHANGELOG.md has an Unreleased section
+        run: bash .github/scripts/changelog-section.sh Unreleased CHANGELOG.md
+
+  changelog:
+    name: CHANGELOG.md updated
+    # Every pull request records its change under Unreleased in CHANGELOG.md. Exceptions: the label
+    # no-changelog (changes without effect for users) and release PRs into master.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Check that CHANGELOG.md changed
+        env:
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          NO_CHANGELOG: ${{ contains(github.event.pull_request.labels.*.name, 'no-changelog') }}
+        run: |
+          if [ "$NO_CHANGELOG" = true ]; then
+            echo "Label no-changelog is set, nothing to check."
+            exit 0
+          fi
+          if [ "$BASE_REF" = master ]; then
+            echo "Release PR into master, nothing to check."
+            exit 0
+          fi
+          if git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -qx 'CHANGELOG.md'; then
+            echo "CHANGELOG.md is updated."
+            exit 0
+          fi
+          echo "::error file=CHANGELOG.md::Add an entry under [Unreleased] in CHANGELOG.md, or set the label no-changelog if the change does not affect users."
+          exit 1

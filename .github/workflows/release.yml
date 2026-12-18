@@ -1,0 +1,160 @@
+# Creates a GitHub release (and with it the tag) for the current HEAD of master. Started by the maintainer
+# from the Actions tab ("Run workflow" on master). Packagist picks up the new tag through its GitHub hook.
+#
+# Checks before anything is created: run on master, version is X.Y.Z, tag does not exist yet, version is
+# higher than every existing tag, CHANGELOG.md has a dated, non-empty section for the version and an empty
+# Unreleased section, and the workflows CI and PHPUnit succeeded for the commit.
+# dry_run (default) only runs the checks and shows the release notes in the job summary.
+#
+# Nothing in here is specific to one repository; the file is shared by the maintainer's Nova plugins.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, X.Y.Z without "v" (e.g. 1.2.0)'
+        required: true
+        type: string
+      dry_run:
+        description: 'Dry run: only check and show the notes, create nothing'
+        required: false
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check ${{ inputs.version }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      notes: ${{ steps.notes.outputs.notes }}
+    env:
+      VERSION: ${{ inputs.version }}
+      SHA: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      # Workflows (by name) that must have succeeded for the released commit.
+      REQUIRED_WORKFLOWS: 'CI PHPUnit'
+    steps:
+      - name: Only on master
+        if: github.ref != 'refs/heads/master'
+        env:
+          REF: ${{ github.ref }}
+        run: |
+          echo "::error::Releases are created from master only, this run is on $REF."
+          exit 1
+
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Version format and order
+        run: |
+          if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "::error::Version '$VERSION' is not X.Y.Z (digits only, no 'v')."
+            exit 1
+          fi
+          if git rev-parse -q --verify "refs/tags/$VERSION" > /dev/null; then
+            echo "::error::Tag $VERSION already exists."
+            exit 1
+          fi
+          # Older tags may have two digits (1.1); pad them so that 1.1 and 1.1.0 compare as equal.
+          normalize() { awk -F. '{ printf "%d.%d.%d\n", $1, $2, $3 }'; }
+          latest="$(git tag -l | grep -E '^[0-9]+(\.[0-9]+){0,2}$' | sort -V | tail -n 1 || true)"
+          if [ -n "$latest" ]; then
+            latest_n="$(printf '%s\n' "$latest" | normalize)"
+            highest="$(printf '%s\n%s\n' "$latest_n" "$VERSION" | sort -V | tail -n 1)"
+            if [ "$VERSION" = "$latest_n" ] || [ "$highest" != "$VERSION" ]; then
+              echo "::error::Version $VERSION is not higher than the latest tag $latest."
+              exit 1
+            fi
+          fi
+          echo "PREVIOUS_TAG=$latest" >> "$GITHUB_ENV"
+          echo "Version $VERSION follows ${latest:-no tag}."
+
+      - name: CHANGELOG.md
+        run: |
+          bash .github/scripts/changelog-section.sh "$VERSION" CHANGELOG.md > notes.md
+          unreleased="$(bash .github/scripts/changelog-section.sh Unreleased CHANGELOG.md)"
+          if [ -n "$unreleased" ]; then
+            echo "::error::The Unreleased section of CHANGELOG.md still has entries. Move them into [$VERSION] in a release-prep PR."
+            exit 1
+          fi
+          if ! grep -q "^\[$VERSION\]: " CHANGELOG.md; then
+            echo "::warning::CHANGELOG.md has no link reference for [$VERSION]."
+          fi
+
+      - name: CI and PHPUnit succeeded for ${{ github.sha }}
+        run: |
+          runs="$(gh api "repos/$GH_REPO/actions/runs?head_sha=$SHA&per_page=100" --jq '.workflow_runs')"
+          failed=0
+          for workflow in $REQUIRED_WORKFLOWS; do
+            # Latest run of that workflow for the commit (a re-run reports its latest attempt).
+            run="$(printf '%s' "$runs" | jq -c --arg name "$workflow" \
+              '[.[] | select(.name == $name)] | sort_by(.created_at) | last // empty')"
+            if [ -z "$run" ]; then
+              echo "::error::No run of workflow '$workflow' for $SHA."
+              failed=1
+              continue
+            fi
+            status="$(printf '%s' "$run" | jq -r '.status')"
+            conclusion="$(printf '%s' "$run" | jq -r '.conclusion')"
+            url="$(printf '%s' "$run" | jq -r '.html_url')"
+            if [ "$status" != completed ] || [ "$conclusion" != success ]; then
+              echo "::error::Workflow '$workflow' for $SHA is $status/$conclusion: $url"
+              failed=1
+            else
+              echo "Workflow '$workflow' succeeded: $url"
+            fi
+          done
+          exit "$failed"
+
+      - name: Release notes
+        id: notes
+        env:
+          SERVER_URL: ${{ github.server_url }}
+        run: |
+          if [ -n "$PREVIOUS_TAG" ]; then
+            printf '\n**Full changelog:** %s/%s/compare/%s...%s\n' "$SERVER_URL" "$GH_REPO" "$PREVIOUS_TAG" "$VERSION" >> notes.md
+          fi
+          {
+            echo "## Release $VERSION for $SHA"
+            echo
+            cat notes.md
+          } >> "$GITHUB_STEP_SUMMARY"
+          delimiter="notes_$(date +%s%N)"
+          {
+            echo "notes<<$delimiter"
+            cat notes.md
+            echo "$delimiter"
+          } >> "$GITHUB_OUTPUT"
+
+  publish:
+    name: Create release ${{ inputs.version }}
+    needs: check
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ inputs.version }}
+      SHA: ${{ github.sha }}
+      NOTES: ${{ needs.check.outputs.notes }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: gh release create
+        run: |
+          printf '%s\n' "$NOTES" > notes.md
+          gh release create "$VERSION" --target "$SHA" --title "$VERSION" --notes-file notes.md
+          echo "Released $VERSION: $(gh release view "$VERSION" --json url --jq .url)" >> "$GITHUB_STEP_SUMMARY"
