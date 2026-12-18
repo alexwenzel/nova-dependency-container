@@ -1,0 +1,534 @@
+{
+  "description": [
+    "Shared operator table of nova-dependency-container: for each case, whether the container is shown/active in each layer.",
+    "It CHARACTERISES the current behaviour (including bugs), it does not describe the intended one. A fix flips the expectation of the affected case first.",
+    "form: resources/js/dependencies.js isSatisfied() (FormField.vue), read by tests/js. validation: DependencyContainer::areDependenciesSatisfied() (rules active?). detail: DependencyContainer::resolveForDisplay() combined like DetailField.vue (shown if any dependency is satisfied). validation and detail are read by the PHPUnit tests.",
+    "dependencies: PHP calls on DependencyContainer::make([]). serialized: the resulting dependencies meta as the browser receives it.",
+    "values: the same typed value is fed to every layer (JS values map, request input without middleware, model attribute). A field missing from values is absent (undefined / key not in request / attribute not set). In a real Nova request the browser sends strings and ConvertEmptyStringsToNull turns \"\" into null; the end-to-end path is covered by the browser tests of the maintainer's harness.",
+    "deviation: the layers disagree. Known deviations are listed in the findings of epic alexwenzel/nova-components#3; the fix tickets (phase 4) do not exist yet.",
+    "Generated from the real code: JS with node against isSatisfied(), PHP with PHP 8.3 / Laravel 11 / Nova 4.35.3 against the real class."
+  ],
+  "cases": [
+    {
+      "id": "dependsOn(\"x\", \"a\") <- absent",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"}],
+      "values": {},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\") <- null",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"}],
+      "values": {"x":null},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\") <- \"\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\") <- \"a\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"}],
+      "values": {"x":"a"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\") <- \"b\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"}],
+      "values": {"x":"b"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", 0) <- absent",
+      "dependencies": [{"method":"dependsOn","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":0}],
+      "values": {},
+      "expected": {"form":false,"validation":true,"detail":true},
+      "deviation": "JS compares loosely and undefined != 0, PHP 8 has null == 0: hidden in the form, but rules active and shown on detail."
+    },
+    {
+      "id": "dependsOn(\"x\", 0) <- null",
+      "dependencies": [{"method":"dependsOn","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":0}],
+      "values": {"x":null},
+      "expected": {"form":false,"validation":true,"detail":true},
+      "deviation": "JS null != 0, PHP 8 null == 0: hidden in the form, but rules active and shown on detail."
+    },
+    {
+      "id": "dependsOn(\"x\", 0) <- \"\"",
+      "dependencies": [{"method":"dependsOn","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":0}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":false,"detail":false},
+      "deviation": "JS \"\" == 0, PHP 8 \"\" != 0: an emptied field shows the container in the form, but its rules are inactive and detail hides it."
+    },
+    {
+      "id": "dependsOn(\"x\", 0) <- 0",
+      "dependencies": [{"method":"dependsOn","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":0}],
+      "values": {"x":0},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", 0) <- \"0\"",
+      "dependencies": [{"method":"dependsOn","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":0}],
+      "values": {"x":"0"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", 0) <- 1",
+      "dependencies": [{"method":"dependsOn","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":0}],
+      "values": {"x":1},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- absent",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- null",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {"x":null},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- true",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {"x":true},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- false",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {"x":false},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- \"1\"",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {"x":"1"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", true) <- \"0\"",
+      "dependencies": [{"method":"dependsOn","args":["x",true]}],
+      "serialized": [{"field":"x","property":"x","value":true}],
+      "values": {"x":"0"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", \"a\") <- absent",
+      "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
+      "values": {},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Every dependency also carries value: null (getFieldLayout); validation counts that fallback as a second match, so 2 != 1 dependencies: shown in form and detail, rules inactive."
+    },
+    {
+      "id": "dependsOnNot(\"x\", \"a\") <- null",
+      "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Validation counts the value: null fallback as a second match (2 != 1): shown in form and detail, rules inactive."
+    },
+    {
+      "id": "dependsOnNot(\"x\", \"a\") <- \"\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Validation counts the value: null fallback as a second match (null == \"\", 2 != 1): shown in form and detail, rules inactive."
+    },
+    {
+      "id": "dependsOnNot(\"x\", \"a\") <- \"a\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
+      "values": {"x":"a"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", \"a\") <- \"b\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x","a"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":"a"}],
+      "values": {"x":"b"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 0) <- absent",
+      "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":0}],
+      "values": {},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 0) <- null",
+      "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":0}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 0) <- \"\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":0}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "JS \"\" == 0 hides the container in the form; PHP 8 \"\" != 0 matches, validation additionally counts the value: null fallback (2 != 1) and stays inactive, detail shows it."
+    },
+    {
+      "id": "dependsOnNot(\"x\", 0) <- 0",
+      "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":0}],
+      "values": {"x":0},
+      "expected": {"form":false,"validation":true,"detail":true},
+      "deviation": "The excluded value itself: form hides it, but validation and detail match via the value: null fallback (null == 0 in PHP), so rules are active and detail shows the container."
+    },
+    {
+      "id": "dependsOnNot(\"x\", 0) <- \"0\"",
+      "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":0}],
+      "values": {"x":"0"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNot(\"x\", 0) <- 1",
+      "dependencies": [{"method":"dependsOnNot","args":["x",0]}],
+      "serialized": [{"field":"x","property":"x","value":null,"not":0}],
+      "values": {"x":1},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- absent",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Validation: empty($request->has()) matches and the value: null fallback matches too (2 != 1): shown in form and detail, rules inactive."
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- null",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- \"\"",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- 0",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":0},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- \"0\"",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":"0"},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "JS treats \"0\" as filled (truthy), PHP empty(\"0\") is true: hidden in the form, shown on detail; validation sees a present key and stays inactive."
+    },
+    {
+      "id": "dependsOnEmpty(\"x\") <- \"a\"",
+      "dependencies": [{"method":"dependsOnEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"empty":true}],
+      "values": {"x":"a"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- absent",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- null",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Form: the value: null fallback (null == null) shows the container; validation counts has() and the fallback (2 != 1) and stays inactive; detail matches via the fallback."
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- \"\"",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "Detail matches via the value: null fallback (null == \"\"); form and validation hide it."
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- 0",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":0},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "Detail matches via the value: null fallback (null == 0); form and validation hide it."
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- \"0\"",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":"0"},
+      "expected": {"form":true,"validation":true,"detail":false},
+      "deviation": "PHP empty(\"0\") is true, so detail hides what form and validation treat as filled."
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\") <- \"a\"",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true}],
+      "values": {"x":"a"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- absent",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- null",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- 0",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":0},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"0\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":"0"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- 1",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":1},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNullOrZero(\"x\") <- \"a\"",
+      "dependencies": [{"method":"dependsOnNullOrZero","args":["x"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"nullOrZero":true}],
+      "values": {"x":"a"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- absent",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\", so detail shows the container for an empty value."
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- null",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {"x":null},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\": detail shows, form and validation hide."
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- \"\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\" (null == \"\"): detail shows, form and validation hide."
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- \"a\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {"x":"a"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- \"b\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {"x":"b"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [\"a\",\"b\"]) <- \"c\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":["a","b"]}],
+      "values": {"x":"c"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- 1",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":1},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- \"1\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":"1"},
+      "expected": {"form":false,"validation":true,"detail":true},
+      "deviation": "JS Array.includes compares strictly (\"1\" !== 1), PHP in_array loosely: hidden in the form, rules active, shown on detail."
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- \"\"",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":""},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\" (null == \"\"): detail shows, form and validation hide."
+    },
+    {
+      "id": "dependsOnIn(\"x\", [1,2]) <- 0",
+      "dependencies": [{"method":"dependsOnIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"in":[1,2]}],
+      "values": {"x":0},
+      "expected": {"form":false,"validation":false,"detail":true},
+      "deviation": "resolveForDisplay does not skip the value: null fallback for \"in\" (null == 0): detail shows, form and validation hide."
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- absent",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]}],
+      "values": {},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- null",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]}],
+      "values": {"x":null},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- \"\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- \"a\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]}],
+      "values": {"x":"a"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [\"a\",\"b\"]) <- \"c\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",["a","b"]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":["a","b"]}],
+      "values": {"x":"c"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [1,2]) <- 1",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":[1,2]}],
+      "values": {"x":1},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [1,2]) <- \"1\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":[1,2]}],
+      "values": {"x":"1"},
+      "expected": {"form":true,"validation":false,"detail":false},
+      "deviation": "JS Array.includes compares strictly (\"1\" is not in [1, 2]), PHP in_array loosely: shown in the form, rules inactive, hidden on detail."
+    },
+    {
+      "id": "dependsOnNotIn(\"x\", [1,2]) <- \"\"",
+      "dependencies": [{"method":"dependsOnNotIn","args":["x",[1,2]]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notin":[1,2]}],
+      "values": {"x":""},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\")->dependsOn(\"y\", \"b\") <- x=\"a\", y=\"b\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["y","b"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"},{"field":"y","property":"y","value":"b"}],
+      "values": {"x":"a","y":"b"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\")->dependsOn(\"y\", \"b\") <- x=\"a\", y=\"other\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["y","b"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"},{"field":"y","property":"y","value":"b"}],
+      "values": {"x":"a","y":"other"},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Form and detail show the container when ANY dependency is met (OR), validation requires ALL (AND). Owner decision: AND is the target, fix in phase 4."
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\")->dependsOn(\"y\", \"b\") <- x=\"other\", y=\"b\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["y","b"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"},{"field":"y","property":"y","value":"b"}],
+      "values": {"x":"other","y":"b"},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Form and detail use OR, validation uses AND (see above)."
+    },
+    {
+      "id": "dependsOn(\"x\", \"a\")->dependsOn(\"y\", \"b\") <- x=\"other\", y=\"other\"",
+      "dependencies": [{"method":"dependsOn","args":["x","a"]},{"method":"dependsOn","args":["y","b"]}],
+      "serialized": [{"field":"x","property":"x","value":"a"},{"field":"y","property":"y","value":"b"}],
+      "values": {"x":"other","y":"other"},
+      "expected": {"form":false,"validation":false,"detail":false}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\")->dependsOnNotEmpty(\"y\") <- x=\"a\", y=\"b\"",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]},{"method":"dependsOnNotEmpty","args":["y"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true},{"field":"y","property":"y","value":null,"notEmpty":true}],
+      "values": {"x":"a","y":"b"},
+      "expected": {"form":true,"validation":true,"detail":true}
+    },
+    {
+      "id": "dependsOnNotEmpty(\"x\")->dependsOnNotEmpty(\"y\") <- x=\"a\", y=null",
+      "dependencies": [{"method":"dependsOnNotEmpty","args":["x"]},{"method":"dependsOnNotEmpty","args":["y"]}],
+      "serialized": [{"field":"x","property":"x","value":null,"notEmpty":true},{"field":"y","property":"y","value":null,"notEmpty":true}],
+      "values": {"x":"a","y":null},
+      "expected": {"form":true,"validation":false,"detail":true},
+      "deviation": "Form and detail use OR; validation over-counts the value: null fallback for y (3 != 2) and stays inactive."
+    }
+  ]
+}
