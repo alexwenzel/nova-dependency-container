@@ -327,6 +327,9 @@ DependencyContainer::make([
 
 When the `Post` resource with `id` 2 is being selected, a `Boolean` field will appear.
 
+The form and the validation compare the id the form submits for the relation, the detail page compares the `id` of
+the related resource. Use `id` as the property: the form only knows the id of the selected resource.
+
 ## BelongsToMany dependency
 
 A [BelongsToMany](https://nova.laravel.com/docs/v4/resources/relationships#belongstomany) setup is similar to that
