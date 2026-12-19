@@ -8,6 +8,10 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ## [Unreleased]
 
+### Fixed
+
+- A dependency in dot notation on a `BelongsTo` field (`dependsOn('user.id', 2)`, as in the readme) is now checked against the value the form submits (validation) and against the related resource (detail page). Before, the validation read an unrelated request input named like the property (`id`) and the detail page compared the **record's own** `id`, so the rules of the children never applied and the detail page showed or hid the container for the wrong record (alexwenzel/nova-components#83). Compatibility risk: containers with dot notation now validate and save their children when the relation matches, and the detail page can show or hide them differently than before. Dependencies without a dot are not affected.
+
 ## [2.0.0] - 2026-12-19
 
 Major release. **Breaking:** classes that override `resolve()`, `resolveForDisplay()`, `getRules()`, `getCreationRules()`, `getUpdateRules()`, `availableFields()` or `ActionController::store()` must declare the same return types (see Fixed). Containers with several dependencies, empty values and `'0'` are now evaluated the same way in the form, the validation and the detail page, which can show or hide a container differently than 1.13 (see Changed and Fixed).

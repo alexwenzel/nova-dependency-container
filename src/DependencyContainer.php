@@ -185,7 +185,7 @@ class DependencyContainer extends Field
         }
 
         foreach ($this->meta['dependencies'] as $index => $dependency) {
-            $satisfied = $this->dependencyMatches($dependency, $this->dependencyValueOf($resource, $dependency['property']));
+            $satisfied = $this->dependencyMatches($dependency, $this->dependencyDisplayValueOf($resource, $dependency));
 
             // @todo: quickfix for MorphTo: dependsOn('commentable', 'Post') matches a *_type ending in \Post
             if (!$satisfied && $this->isValueDependency($dependency) && is_object($resource)
@@ -198,6 +198,24 @@ class DependencyContainer extends Field
 
             $this->meta['dependencies'][$index]['satisfied'] = $satisfied;
         }
+    }
+
+    /**
+     * Value a dependency is compared with on the detail page. Without dot notation the property is an attribute of
+     * the resource itself. With dot notation (`dependsOn('user.id', 2)`, a BelongsTo) it is the property of the
+     * related resource, not of the shown one.
+     *
+     * @param mixed $resource
+     * @param array $dependency
+     * @return mixed
+     */
+    protected function dependencyDisplayValueOf($resource, array $dependency)
+    {
+        if (($dependency['field'] ?? $dependency['property']) === $dependency['property']) {
+            return $this->dependencyValueOf($resource, $dependency['property']);
+        }
+
+        return data_get($resource, $dependency['field'].'.'.$dependency['property']);
     }
 
     /**
@@ -272,7 +290,8 @@ class DependencyContainer extends Field
         }
 
         foreach ($this->meta['dependencies'] as $dependency) {
-            if (!$this->dependencyMatches($dependency, $request->get($dependency['property']))) {
+            // the form submits the value under the field's attribute, not under the property (dot notation)
+            if (!$this->dependencyMatches($dependency, $request->get($dependency['field'] ?? $dependency['property']))) {
                 return false;
             }
         }
