@@ -10,7 +10,7 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ### Fixed
 
-- A `BelongsTo` field inside a container offers its options again, in the create and in the edit form (#31). Deleting a `File` or `Image` inside a container no longer answers 404 (#23). Nova looks these fields up by their attribute on their own routes (associatable options, deleting a field, Trix attachments); `HasDependencies` did not recognize Nova 4's invokable controllers there and did not hand the container's children to the resource (alexwenzel/nova-components#53, #74, #75). Compatibility risk: none for saving and validating, these routes are the only ones that changed; resources overriding the protected `doesRouteRequireChildFields()` keep their override.
+- A `BelongsTo` field inside a container offers its options again, in the create and in the edit form (#31). Deleting a `File` or `Image` inside a container no longer answers 404 (#23). Nova looks these fields up by their attribute on their own routes (associatable options, deleting a field, Trix attachments); `HasDependencies` did not recognize Nova 4's invokable controllers there and did not hand the container's children to the resource (alexwenzel/nova-components#53, #74, #75). Compatibility risk: none for saving and validating, these routes are the only ones that changed. An app that overrides the protected `doesRouteRequireChildFields()` and copied its old body does not get the fix; call `parent::` or `isDependencyLookupRoute()` there.
 
 ## [2.0.0] - 2026-12-19
 
