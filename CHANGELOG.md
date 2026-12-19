@@ -8,6 +8,10 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ## [Unreleased]
 
+## [2.0.1] - 2026-12-19
+
+Bug fix release. No signature changed and no minimum version raised. Containers with a dot-notation dependency (`dependsOn('user.id', 2)`) now validate and save their children when the relation matches, and the detail page can show or hide them differently than before (see Fixed).
+
 ### Fixed
 
 - A `BelongsTo` field inside a container offers its options again, in the create and in the edit form (#31). Deleting a `File` or `Image` inside a container no longer answers 404 (#23). Nova looks these fields up by their attribute on their own routes (associatable options, deleting a field, Trix attachments); `HasDependencies` did not recognize Nova 4's invokable controllers there and did not hand the container's children to the resource (alexwenzel/nova-components#53, #74, #75). Compatibility risk: none for saving and validating, these routes are the only ones that changed. An app that overrides the protected `doesRouteRequireChildFields()` and copied its old body does not get the fix; call `parent::` or `isDependencyLookupRoute()` there.
@@ -140,7 +144,8 @@ Major release. **Breaking:** classes that override `resolve()`, `resolveForDispl
 
 - Initial release: working copy of [epartment/nova-dependency-container](https://github.com/epartment/nova-dependency-container) for Nova 4 and PHP 8.
 
-[Unreleased]: https://github.com/alexwenzel/nova-dependency-container/compare/2.0.0...HEAD
+[Unreleased]: https://github.com/alexwenzel/nova-dependency-container/compare/2.0.1...HEAD
+[2.0.1]: https://github.com/alexwenzel/nova-dependency-container/compare/2.0.0...2.0.1
 [2.0.0]: https://github.com/alexwenzel/nova-dependency-container/compare/1.13...2.0.0
 [1.13]: https://github.com/alexwenzel/nova-dependency-container/compare/1.12...1.13
 [1.12]: https://github.com/alexwenzel/nova-dependency-container/compare/1.11...1.12
