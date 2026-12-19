@@ -5,6 +5,9 @@ namespace Alexwenzel\DependencyContainer;
 use Aqjw\MedialibraryField\Fields\Medialibrary;
 use Aqjw\MedialibraryField\Fields\Support\MediaCollectionRules;
 use BackedEnum;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Arr;
 use Laravel\Nova\Fields\Field;
 use Laravel\Nova\Http\Requests\NovaRequest;
@@ -203,7 +206,8 @@ class DependencyContainer extends Field
     /**
      * Value a dependency is compared with on the detail page. Without dot notation the property is an attribute of
      * the resource itself. With dot notation (`dependsOn('user.id', 2)`, a BelongsTo) it is the property of the
-     * related resource, not of the shown one.
+     * related resource, not of the shown one. A BelongsTo resolves `id` through its foreign key, so the detail page
+     * neither queries the relation nor lazy loads it.
      *
      * @param mixed $resource
      * @param array $dependency
@@ -215,7 +219,25 @@ class DependencyContainer extends Field
             return $this->dependencyValueOf($resource, $dependency['property']);
         }
 
-        return data_get($resource, $dependency['field'].'.'.$dependency['property']);
+        $field = $dependency['field'];
+        $property = $dependency['property'];
+
+        if ($resource instanceof Model) {
+            if ($resource->relationLoaded($field)) {
+                return data_get($resource->getRelation($field), $property);
+            }
+
+            if (method_exists($resource, $field) && ($relation = $resource->{$field}()) instanceof Relation) {
+                // the foreign key is the owner's key: no query, and nothing a lazy loading guard could object to
+                if ($relation instanceof BelongsTo && $relation->getOwnerKeyName() === $property) {
+                    return $resource->getAttribute($relation->getForeignKeyName());
+                }
+
+                return data_get($relation->getResults(), $property);
+            }
+        }
+
+        return data_get($resource, $field.'.'.$property);
     }
 
     /**

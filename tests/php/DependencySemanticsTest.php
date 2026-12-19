@@ -4,6 +4,7 @@ namespace Alexwenzel\DependencyContainer\Tests;
 
 use Alexwenzel\DependencyContainer\DependencyContainer;
 use Alexwenzel\DependencyContainer\Tests\Fixtures\Post;
+use Illuminate\Database\Eloquent\Model;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 /**
@@ -94,6 +95,31 @@ class DependencySemanticsTest extends TestCase
         // array resource
         $container->resolveForDisplay(['id' => 5, 'user' => ['id' => 2]]);
         $this->assertTrue($container->meta['dependencies'][0]['satisfied']);
+    }
+
+    public function test_dot_notation_on_the_detail_page_does_not_lazy_load_the_relation()
+    {
+        // a record with a user_id and a belongsTo relation, but no loaded relation and no database
+        $post = new class(['id' => 9, 'user_id' => 2]) extends Post {
+            public function user()
+            {
+                return $this->belongsTo(Post::class, 'user_id');
+            }
+        };
+
+        Model::preventLazyLoading();
+
+        try {
+            $container = DependencyContainer::make([])->dependsOn('user.id', 2);
+            $container->resolveForDisplay($post);
+            $this->assertTrue($container->meta['dependencies'][0]['satisfied']);
+
+            $container = DependencyContainer::make([])->dependsOn('user.id', 3);
+            $container->resolveForDisplay($post);
+            $this->assertFalse($container->meta['dependencies'][0]['satisfied']);
+        } finally {
+            Model::preventLazyLoading(false);
+        }
     }
 
     public function test_dot_notation_works_with_the_other_operators()
