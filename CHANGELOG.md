@@ -8,6 +8,10 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ## [Unreleased]
 
+### Fixed
+
+- A `BelongsTo` field inside a container offers its options again, in the create and in the edit form (#31). Deleting a `File` or `Image` inside a container no longer answers 404 (#23). Nova looks these fields up by their attribute on their own routes (associatable options, deleting a field, Trix attachments); `HasDependencies` did not recognize Nova 4's invokable controllers there and did not hand the container's children to the resource (alexwenzel/nova-components#53, #74, #75). Compatibility risk: none for saving and validating, these routes are the only ones that changed; resources overriding the protected `doesRouteRequireChildFields()` keep their override.
+
 ## [2.0.0] - 2026-12-19
 
 Major release. **Breaking:** classes that override `resolve()`, `resolveForDisplay()`, `getRules()`, `getCreationRules()`, `getUpdateRules()`, `availableFields()` or `ActionController::store()` must declare the same return types (see Fixed). Containers with several dependencies, empty values and `'0'` are now evaluated the same way in the form, the validation and the detail page, which can show or hide a container differently than 1.13 (see Changed and Fixed).

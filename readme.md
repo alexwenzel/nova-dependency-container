@@ -472,7 +472,7 @@ Text::make('Parent name', 'parent_id'),
 
 ## Known limitations
 
-- **Third-party containers:** there are open reports for [whitecube/nova-flexible-content](https://github.com/alexwenzel/nova-dependency-container/issues/36) ([#25](https://github.com/alexwenzel/nova-dependency-container/issues/25), [#37](https://github.com/alexwenzel/nova-dependency-container/issues/37)) and for Nova's repeater fields ([#50](https://github.com/alexwenzel/nova-dependency-container/issues/50)).
+- **Third-party containers:** there are open reports for [whitecube/nova-flexible-content](https://github.com/alexwenzel/nova-dependency-container/issues/36) ([#25](https://github.com/alexwenzel/nova-dependency-container/issues/25)) and for Nova's repeater fields ([#50](https://github.com/alexwenzel/nova-dependency-container/issues/50)).
 
 ## Contributing
 
