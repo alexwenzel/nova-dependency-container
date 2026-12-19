@@ -12,8 +12,10 @@ trait ActionHasDependencies
     protected function fieldsForValidation(ActionRequest $request)
     {
         $availableFields = [];
+        // children of an earlier validation must not be validated again for another request
+        $this->childFieldsArr = [];
 
-        foreach ($this->fields() as $field) {
+        foreach ($this->fields($request) as $field) {
             if ($field instanceof DependencyContainer) {
                 // do not add any fields for validation if container is not satisfied
                 if ($field->areDependenciesSatisfied($request)) {
@@ -28,6 +30,8 @@ trait ActionHasDependencies
         if ($this->childFieldsArr) {
             $availableFields = array_merge($availableFields, $this->childFieldsArr);
         }
+
+        return $availableFields;
     }
 
     /**
