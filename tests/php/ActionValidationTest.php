@@ -5,7 +5,7 @@ namespace Alexwenzel\DependencyContainer\Tests;
 use Alexwenzel\DependencyContainer\Tests\Fixtures\PublishPost;
 use Alexwenzel\DependencyContainer\Tests\Fixtures\TestActionRequest;
 use Illuminate\Validation\ValidationException;
-use Laravel\Nova\Http\Requests\ActionRequest as NovaActionRequest;
+use Laravel\Nova\Http\Requests\NovaRequest;
 
 /**
  * Validation of action fields. The plugin's ActionController swaps Nova's ActionRequest for
@@ -47,14 +47,51 @@ class ActionValidationTest extends TestCase
         $this->addToAssertionCount(1);
     }
 
-    public function test_action_has_dependencies_validate_fields_currently_fails_on_nova_4()
+    /**
+     * Nova's own ActionRequest calls `$action->validateFields($request)`, which the trait overrides. The plugin's
+     * ActionRequest does not, but a request that is not swapped (another Nova version, a custom controller)
+     * reaches the trait, so it must validate like the plugin's request does (alexwenzel/nova-components#54).
+     */
+    public function test_action_has_dependencies_validates_children_of_a_satisfied_container()
     {
-        // current behaviour: ActionHasDependencies::fieldsForValidation() calls $this->fields()
-        // without the request, which Nova 4 actions require (and it would return nothing anyway).
-        // Nova's flow does not reach it: the plugin's ActionRequest::validateFields() is used instead.
-        $this->expectException(\ArgumentCountError::class);
+        try {
+            (new PublishPost())->validateFields($this->actionRequest(['type' => 'a', 'child' => null]));
+            $this->fail('ValidationException expected');
+        } catch (ValidationException $e) {
+            $this->assertSame(['child'], array_keys($e->errors()));
+        }
+    }
 
-        (new PublishPost())->validateFields(NovaActionRequest::create('/', 'POST', ['type' => 'a']));
+    public function test_action_has_dependencies_passes_a_filled_child_and_returns_the_validated_input()
+    {
+        $validated = (new PublishPost())->validateFields($this->actionRequest(['type' => 'a', 'child' => 'x']));
+
+        // the plain field `type` has an (empty) rule entry, so Laravel returns it as well
+        $this->assertSame(['type' => 'a', 'child' => 'x'], $validated);
+    }
+
+    public function test_action_has_dependencies_ignores_children_of_a_hidden_container()
+    {
+        $validated = (new PublishPost())->validateFields($this->actionRequest(['type' => 'b']));
+
+        // the hidden container's child is not validated and not returned
+        $this->assertSame(['type' => 'b'], $validated);
+    }
+
+    public function test_action_has_dependencies_runs_after_validation()
+    {
+        $action = new class extends PublishPost {
+            public $afterValidation = 0;
+
+            protected function afterValidation(NovaRequest $request, $validator)
+            {
+                $this->afterValidation++;
+            }
+        };
+
+        $action->validateFields($this->actionRequest(['type' => 'a', 'child' => 'x']));
+
+        $this->assertSame(1, $action->afterValidation);
     }
 
     private function actionRequest(array $input)

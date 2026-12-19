@@ -8,6 +8,10 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ## [Unreleased]
 
+### Fixed
+
+- `ActionHasDependencies::validateFields()` works when Nova calls it. It passed no request to `fields()` (an `ArgumentCountError` on Nova 4) and `fieldsForValidation()` returned nothing, so an action modal that is not served by the plugin's `ActionController` could not be validated. The plugin's own controller path is unchanged (alexwenzel/nova-components#54). No signature changed.
+
 ## [2.0.0] - 2026-12-19
 
 Major release. **Breaking:** classes that override `resolve()`, `resolveForDisplay()`, `getRules()`, `getCreationRules()`, `getUpdateRules()`, `availableFields()` or `ActionController::store()` must declare the same return types (see Fixed). Containers with several dependencies, empty values and `'0'` are now evaluated the same way in the form, the validation and the detail page, which can show or hide a container differently than 1.13 (see Changed and Fixed).

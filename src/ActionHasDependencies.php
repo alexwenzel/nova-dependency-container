@@ -13,7 +13,7 @@ trait ActionHasDependencies
     {
         $availableFields = [];
 
-        foreach ($this->fields() as $field) {
+        foreach ($this->fields($request) as $field) {
             if ($field instanceof DependencyContainer) {
                 // do not add any fields for validation if container is not satisfied
                 if ($field->areDependenciesSatisfied($request)) {
@@ -28,6 +28,8 @@ trait ActionHasDependencies
         if ($this->childFieldsArr) {
             $availableFields = array_merge($availableFields, $this->childFieldsArr);
         }
+
+        return $availableFields;
     }
 
     /**
