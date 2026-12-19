@@ -56,14 +56,97 @@ class HasDependenciesTest extends TestCase
         $this->assertSame(['type', ''], $this->attributes($fields));
     }
 
+    /**
+     * Nova 4 registers its controllers as invokable, so the route's action name is the bare class name. The routes that look a field
+     * up by its attribute (options of a BelongsTo, deleting a file, Trix attachments) must find the
+     * children of a container, also while it is hidden: on the create form there is no model and the
+     * request carries no dependency values (alexwenzel/nova-components#53, #74, #75).
+     *
+     * @dataProvider lookupRoutes
+     */
+    public function test_lookup_routes_find_the_children_of_a_hidden_container_on_create($action)
+    {
+        $this->route($action);
+
+        $fields = $this->availableFields(['editing' => 'true', 'editMode' => 'create']);
+
+        $this->assertSame(['type', '', 'child'], $this->attributes($fields));
+    }
+
+    /**
+     * @dataProvider lookupRoutes
+     */
+    public function test_lookup_routes_find_the_children_of_a_hidden_container_on_update($action)
+    {
+        $this->route($action);
+
+        $fields = $this->availableFields(['type' => 'b', 'editing' => 'true', 'editMode' => 'update'], 'GET');
+
+        $this->assertSame(['type', '', 'child'], $this->attributes($fields));
+    }
+
+    public static function lookupRoutes()
+    {
+        $nova = 'Laravel\Nova\Http\Controllers\\';
+
+        return [
+            // an invokable controller's action name is the bare class (also checked with the suffix)
+            'associatable options' => [$nova.'AssociatableController'],
+            'associatable options, suffix' => [$nova.'AssociatableController@__invoke'],
+            'delete a file' => [$nova.'FieldDestroyController'],
+            'delete a file, suffix' => [$nova.'FieldDestroyController@__invoke'],
+            'Trix attachment upload' => [$nova.'FieldAttachmentController@store'],
+            'Trix attachment removal' => [$nova.'FieldAttachmentController@destroyAttachment'],
+        ];
+    }
+
+    /**
+     * The routes that save a resource or send the form's fields to the browser must not get the children
+     * next to the container: they fill and validate through the container, and the form would show
+     * every child twice.
+     *
+     * @dataProvider formRoutes
+     */
+    public function test_routes_that_save_or_render_the_form_do_not_extract_the_children($action)
+    {
+        $this->route($action);
+
+        $fields = $this->availableFields(['type' => 'b', 'editing' => 'true', 'editMode' => 'create']);
+
+        $this->assertSame(['type', ''], $this->attributes($fields));
+    }
+
+    public static function formRoutes()
+    {
+        $nova = 'Laravel\Nova\Http\Controllers\\';
+
+        return [
+            'store' => [$nova.'ResourceStoreController'],
+            'store, suffix' => [$nova.'ResourceStoreController@__invoke'],
+            'update' => [$nova.'ResourceUpdateController'],
+            'creation fields' => [$nova.'CreationFieldController'],
+            'update fields' => [$nova.'UpdateFieldController'],
+            'a controller of another package' => ['App\\Http\\Controllers\\AssociatableController'],
+        ];
+    }
+
+    public function test_a_request_without_a_route_action_adds_no_children()
+    {
+        $this->route(null);
+
+        $fields = $this->availableFields(['type' => 'a']);
+
+        $this->assertSame(['type', ''], $this->attributes($fields));
+    }
+
     private function route($action)
     {
         Route::shouldReceive('currentRouteAction')->andReturn($action);
     }
 
-    private function availableFields(array $input)
+    private function availableFields(array $input, $method = 'POST')
     {
-        $request = NovaRequest::create('/', 'POST', $input);
+        $request = NovaRequest::create('/', $method, $input);
 
         return (new PostResource(new Post()))->availableFields($request)->values()->all();
     }
