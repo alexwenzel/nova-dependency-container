@@ -4,6 +4,7 @@ namespace Alexwenzel\DependencyContainer\Tests;
 
 use Alexwenzel\DependencyContainer\DependencyContainer;
 use Alexwenzel\DependencyContainer\Tests\Fixtures\Post;
+use Illuminate\Database\Eloquent\Model;
 use Laravel\Nova\Http\Requests\NovaRequest;
 
 /**
@@ -53,6 +54,85 @@ class DependencySemanticsTest extends TestCase
 
         $this->assertTrue($this->shownOnDetail($container, ['commentable_type' => 'App\\Models\\Post', 'commentable_id' => 1]));
         $this->assertFalse($this->shownOnDetail($container, ['commentable_type' => 'App\\Models\\Video', 'commentable_id' => 1]));
+    }
+
+    /**
+     * `dependsOn('user.id', 2)` (readme, BelongsTo dependency): the form sends the id under the field's
+     * attribute (`user`), so the validation reads that key, not the property (alexwenzel/nova-components#83).
+     */
+    public function test_dot_notation_validation_reads_the_field_the_form_sends()
+    {
+        $container = DependencyContainer::make([])->dependsOn('user.id', 2);
+
+        $this->assertTrue($container->areDependenciesSatisfied(NovaRequest::create('/', 'POST', ['user' => '2'])));
+        $this->assertFalse($container->areDependenciesSatisfied(NovaRequest::create('/', 'POST', ['user' => '1'])));
+        // the property name is no input of the form: an unrelated `id` input must not decide
+        $this->assertFalse($container->areDependenciesSatisfied(NovaRequest::create('/', 'POST', ['id' => '2'])));
+    }
+
+    public function test_dot_notation_on_the_detail_page_reads_the_property_of_the_related_resource()
+    {
+        $container = DependencyContainer::make([])->dependsOn('user.id', 2);
+
+        // the record's own id is 5, its user's id 2
+        $post = new Post(['id' => 5]);
+        $post->setRelation('user', new Post(['id' => 2]));
+        $container->resolveForDisplay($post);
+        $this->assertTrue($container->meta['dependencies'][0]['satisfied']);
+
+        // the record's own id matches, the user's does not
+        $post = new Post(['id' => 2]);
+        $post->setRelation('user', new Post(['id' => 1]));
+        $container->resolveForDisplay($post);
+        $this->assertFalse($container->meta['dependencies'][0]['satisfied']);
+
+        // no user
+        $post = new Post(['id' => 2]);
+        $post->setRelation('user', null);
+        $container->resolveForDisplay($post);
+        $this->assertFalse($container->meta['dependencies'][0]['satisfied']);
+
+        // array resource
+        $container->resolveForDisplay(['id' => 5, 'user' => ['id' => 2]]);
+        $this->assertTrue($container->meta['dependencies'][0]['satisfied']);
+    }
+
+    public function test_dot_notation_on_the_detail_page_does_not_lazy_load_the_relation()
+    {
+        // a record with a user_id and a belongsTo relation, but no loaded relation and no database
+        $post = new class(['id' => 9, 'user_id' => 2]) extends Post {
+            public function user()
+            {
+                return $this->belongsTo(Post::class, 'user_id');
+            }
+        };
+
+        Model::preventLazyLoading();
+
+        try {
+            $container = DependencyContainer::make([])->dependsOn('user.id', 2);
+            $container->resolveForDisplay($post);
+            $this->assertTrue($container->meta['dependencies'][0]['satisfied']);
+
+            $container = DependencyContainer::make([])->dependsOn('user.id', 3);
+            $container->resolveForDisplay($post);
+            $this->assertFalse($container->meta['dependencies'][0]['satisfied']);
+        } finally {
+            Model::preventLazyLoading(false);
+        }
+    }
+
+    public function test_dot_notation_works_with_the_other_operators()
+    {
+        $container = DependencyContainer::make([])->dependsOnIn('user.id', [2, 3])->dependsOnNotEmpty('user.id');
+
+        $this->assertTrue($container->areDependenciesSatisfied(NovaRequest::create('/', 'POST', ['user' => '3'])));
+        $this->assertFalse($container->areDependenciesSatisfied(NovaRequest::create('/', 'POST', ['user' => ''])));
+
+        $post = new Post(['id' => 9]);
+        $post->setRelation('user', new Post(['id' => 3]));
+        $container->resolveForDisplay($post);
+        $this->assertSame([true, true], array_column($container->meta['dependencies'], 'satisfied'));
     }
 
     public function test_array_resource_reads_the_array_key()
