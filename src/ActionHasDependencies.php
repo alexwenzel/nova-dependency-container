@@ -12,6 +12,8 @@ trait ActionHasDependencies
     protected function fieldsForValidation(ActionRequest $request)
     {
         $availableFields = [];
+        // children of an earlier validation must not be validated again for another request
+        $this->childFieldsArr = [];
 
         foreach ($this->fields($request) as $field) {
             if ($field instanceof DependencyContainer) {

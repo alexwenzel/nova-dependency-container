@@ -10,7 +10,7 @@ Versions up to 1.13 were tagged with two digits (`1.0` to `1.13`).
 
 ### Fixed
 
-- `ActionHasDependencies::validateFields()` works when Nova calls it. It passed no request to `fields()` (an `ArgumentCountError` on Nova 4) and `fieldsForValidation()` returned nothing, so an action modal that is not served by the plugin's `ActionController` could not be validated. The plugin's own controller path is unchanged (alexwenzel/nova-components#54). No signature changed.
+- `ActionHasDependencies::validateFields()` works when Nova calls it. It passed no request to `fields()` (an `ArgumentCountError` on Nova 4) and `fieldsForValidation()` returned nothing, so an action modal that is not served by the plugin's `ActionController` could not be validated. The children of an earlier validation are no longer kept on the action. The plugin's own controller path is unchanged (alexwenzel/nova-components#54). No signature changed; the protected `fieldsForValidation()` now returns its fields instead of `null`, which only matters to a subclass that relied on the old return value.
 
 ## [2.0.0] - 2026-12-19
 

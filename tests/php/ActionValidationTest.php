@@ -78,6 +78,18 @@ class ActionValidationTest extends TestCase
         $this->assertSame(['type' => 'b'], $validated);
     }
 
+    public function test_action_has_dependencies_does_not_keep_children_between_validations()
+    {
+        $action = new PublishPost();
+
+        // the first request shows the container, the second hides it: its child must not be validated again
+        $action->validateFields($this->actionRequest(['type' => 'a', 'child' => 'x']));
+        // (an empty input arrives as null, so a child that is validated again would fail "required")
+        $validated = $action->validateFields($this->actionRequest(['type' => 'b', 'child' => null]));
+
+        $this->assertSame(['type' => 'b'], $validated);
+    }
+
     public function test_action_has_dependencies_runs_after_validation()
     {
         $action = new class extends PublishPost {
